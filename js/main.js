@@ -463,19 +463,17 @@ on('sync-lost-current', async () => {
 
 function syncDialog() {
   const { token, id } = sync.cfg();
-  const planner = !token && sync.plannerToken();
   openDialog(`
     <h2>${L('Sincronizar con GitHub Gist', 'Sync with GitHub Gist')}</h2>
     <p class="note">${L(
-      'Guarda todas tus figuras, carpetas e imágenes en un Gist secreto de tu cuenta de GitHub y las mantiene iguales en todos tus ordenadores y navegadores, como el Planner. Se sincroniza solo al cambiar algo, al volver a la pestaña y cada 2 minutos.',
-      'Keeps all your figures, folders and images in a secret Gist in your GitHub account, the same on every computer and browser, like the Planner. It syncs by itself when something changes, when you come back to the tab and every 2 minutes.')}</p>
+      'Guarda todas tus figuras, carpetas e imágenes en un Gist secreto de tu cuenta de GitHub y las mantiene iguales en todos tus ordenadores y navegadores. Se sincroniza solo al cambiar algo, al volver a la pestaña y cada 2 minutos.',
+      'Keeps all your figures, folders and images in a secret Gist in your GitHub account, the same on every computer and browser. It syncs by itself when something changes, when you come back to the tab and every 2 minutes.')}</p>
     ${sync.configured() ? '' : `<ol class="sync-steps">
       <li>${L('Crea un token en', 'Create a token at')} <a href="https://github.com/settings/tokens/new?scopes=gist&description=Diagram%20Studio" target="_blank" rel="noopener">github.com/settings/tokens/new</a>: ${L('<b>Classic</b>, marca solo <b>gist</b> → Generate token.', '<b>Classic</b>, tick only <b>gist</b> → Generate token.')}</li>
       <li>${L('Pégalo aquí. La primera vez deja el ID vacío: la app crea el Gist.', 'Paste it here. The first time leave the ID empty: the app creates the Gist.')}</li>
       <li>${L('En otro ordenador o navegador pega el mismo token y el ID del Gist.', 'On another computer or browser paste the same token and the Gist ID.')}</li>
     </ol>`}
     <label class="field"><span>Token (ghp_…)</span><input id="syToken" type="password" autocomplete="off" value="${token ? '••••••••' : ''}" ${token ? 'disabled' : ''} placeholder="ghp_…"></label>
-    ${planner ? `<button class="inline-btn" id="syPlanner">${L('Usar el token del Planner', 'Use the Planner token')}</button>` : ''}
     <label class="field"><span>${L('ID del Gist', 'Gist ID')}</span><input id="syId" value="${id}" ${id ? 'readonly' : ''} placeholder="${L('vacío = crear uno nuevo', 'empty = create a new one')}"></label>
     ${id ? `<p class="note small"><a href="${sync.gistUrl()}" target="_blank" rel="noopener">${L('Abrir el Gist en GitHub', 'Open the Gist on GitHub')}</a></p>` : ''}
     <div id="syncStatus" class="sync-status"></div>
@@ -487,7 +485,6 @@ function syncDialog() {
         : `<button value="cancel">${L('Cancelar', 'Cancel')}</button><button class="primary" id="syGo">${L('Conectar', 'Connect')}</button>`}
     </div>`, f => {
     paintSync();
-    f.querySelector('#syPlanner')?.addEventListener('click', ev => { ev.preventDefault(); const i = f.querySelector('#syToken'); i.value = sync.plannerToken(); i.dataset.planner = '1'; });
     f.querySelector('#syNow')?.addEventListener('click', ev => { ev.preventDefault(); sync.syncNow(); });
     f.querySelector('#syOff')?.addEventListener('click', ev => {
       ev.preventDefault();

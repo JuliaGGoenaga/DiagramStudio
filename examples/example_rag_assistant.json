@@ -1,0 +1,237 @@
+{
+  "version": 1,
+  "meta": {
+    "title": "Example · Retrieval-augmented AI assistant",
+    "caption": "Generic example: documents are split, embedded and indexed once; each question is embedded the same way, the closest passages are retrieved and the language model answers using them as context.",
+    "canvas": {
+      "w": 1264,
+      "h": 472,
+      "grid": 8
+    }
+  },
+  "theme": {},
+  "groups": [
+    {
+      "id": "g1",
+      "label": "Offline · indexing",
+      "variant": "dashed",
+      "labelStyle": "pill",
+      "x": 40,
+      "y": 88,
+      "w": 800,
+      "h": 136
+    },
+    {
+      "id": "g2",
+      "label": "Online · answering",
+      "variant": "dashed",
+      "labelStyle": "pill",
+      "x": 40,
+      "y": 304,
+      "w": 1184,
+      "h": 136
+    }
+  ],
+  "nodes": [
+    {
+      "id": "doc",
+      "variant": "light",
+      "title": "Documents",
+      "subtitle": "PDFs, wikis, web",
+      "x": 72,
+      "y": 128,
+      "w": 160,
+      "h": 56,
+      "tone": "data",
+      "group": "g1"
+    },
+    {
+      "id": "chk",
+      "variant": "light",
+      "title": "Chunking",
+      "subtitle": "split into passages",
+      "x": 264,
+      "y": 128,
+      "w": 160,
+      "h": 56,
+      "tone": "data",
+      "group": "g1"
+    },
+    {
+      "id": "emb",
+      "variant": "dark",
+      "title": "Embedding model",
+      "subtitle": "text → vectors",
+      "x": 456,
+      "y": 128,
+      "w": 160,
+      "h": 56,
+      "tone": "ml",
+      "group": "g1"
+    },
+    {
+      "id": "idx",
+      "variant": "light",
+      "title": "Vector index",
+      "subtitle": "passages + vectors",
+      "x": 648,
+      "y": 128,
+      "w": 160,
+      "h": 56,
+      "tone": "data",
+      "group": "g1"
+    },
+    {
+      "id": "q",
+      "variant": "outline",
+      "title": "User question",
+      "x": 72,
+      "y": 344,
+      "w": 160,
+      "h": 56,
+      "group": "g2"
+    },
+    {
+      "id": "rw",
+      "variant": "light",
+      "title": "Query rewriting",
+      "subtitle": "clarify, expand",
+      "x": 264,
+      "y": 344,
+      "w": 160,
+      "h": 56,
+      "tone": "ml",
+      "group": "g2"
+    },
+    {
+      "id": "qe",
+      "variant": "light",
+      "title": "Query embedding",
+      "x": 456,
+      "y": 344,
+      "w": 160,
+      "h": 56,
+      "tone": "ml",
+      "group": "g2"
+    },
+    {
+      "id": "ret",
+      "variant": "accent",
+      "title": "Retrieve top-k",
+      "subtitle": "similarity search",
+      "x": 648,
+      "y": 344,
+      "w": 160,
+      "h": 56,
+      "group": "g2"
+    },
+    {
+      "id": "llm",
+      "variant": "dark",
+      "title": "Language model",
+      "subtitle": "prompt + context",
+      "x": 840,
+      "y": 344,
+      "w": 160,
+      "h": 56,
+      "tone": "ml",
+      "group": "g2"
+    },
+    {
+      "id": "ans",
+      "variant": "outline",
+      "title": "Answer",
+      "subtitle": "with cited sources",
+      "x": 1032,
+      "y": 344,
+      "w": 160,
+      "h": 56,
+      "tone": "solution",
+      "group": "g2"
+    }
+  ],
+  "edges": [
+    {
+      "id": "e1",
+      "from": "doc",
+      "to": "chk",
+      "fromSide": "right",
+      "toSide": "left"
+    },
+    {
+      "id": "e2",
+      "from": "chk",
+      "to": "emb",
+      "fromSide": "right",
+      "toSide": "left"
+    },
+    {
+      "id": "e3",
+      "from": "emb",
+      "to": "idx",
+      "fromSide": "right",
+      "toSide": "left"
+    },
+    {
+      "id": "e4",
+      "from": "q",
+      "to": "rw",
+      "fromSide": "right",
+      "toSide": "left"
+    },
+    {
+      "id": "e5",
+      "from": "rw",
+      "to": "qe",
+      "fromSide": "right",
+      "toSide": "left"
+    },
+    {
+      "id": "e6",
+      "from": "qe",
+      "to": "ret",
+      "fromSide": "right",
+      "toSide": "left"
+    },
+    {
+      "id": "e7",
+      "from": "ret",
+      "to": "llm",
+      "fromSide": "right",
+      "toSide": "left"
+    },
+    {
+      "id": "e8",
+      "from": "llm",
+      "to": "ans",
+      "fromSide": "right",
+      "toSide": "left"
+    },
+    {
+      "id": "e9",
+      "from": "idx",
+      "to": "ret",
+      "fromSide": "bottom",
+      "toSide": "top",
+      "label": "nearest passages"
+    },
+    {
+      "id": "e10",
+      "from": "emb",
+      "to": "qe",
+      "fromSide": "bottom",
+      "toSide": "top",
+      "variant": "dashed",
+      "label": "same model"
+    }
+  ],
+  "labels": [
+    {
+      "id": "t1",
+      "text": "Retrieval-augmented AI assistant",
+      "variant": "title",
+      "x": 40,
+      "y": 16
+    }
+  ]
+}

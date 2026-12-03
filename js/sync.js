@@ -15,7 +15,6 @@ const lj = (k, d) => { try { return JSON.parse(ls(k)) ?? d; } catch { return d; 
 
 export const cfg = () => ({ token: ls(K.token) || '', id: ls(K.id) || '' });
 export const configured = () => !!(cfg().token && cfg().id);
-export const plannerToken = () => ls('p_token') || '';
 export const gistUrl = () => cfg().id ? 'https://gist.github.com/' + cfg().id : '';
 export const lastSync = () => Number(ls(K.at) || 0);
 export function parseGistId(v) { const m = String(v || '').match(/([0-9a-f]{20,})\/?\s*$/i); return m ? m[1] : String(v || '').trim(); }

@@ -1,6 +1,1 @@
-[
-  {
-    "file": "example_workflow.json",
-    "title": "Example \u00b7 Surrogate-assisted design workflow"
-  }
-]
+[{"file":"example_rag_assistant.json","title":"Example · Retrieval-augmented AI assistant"}]
