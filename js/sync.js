@@ -241,7 +241,7 @@ function prune(t, now) { return Object.fromEntries(Object.entries(t).filter(([, 
 
 // ---------- automatic sync ----------
 let timer = 0;
-on('change', () => { if (configured()) { clearTimeout(timer); timer = setTimeout(syncNow, 4000); } });
+on('change', () => { if (configured()) { clearTimeout(timer); timer = setTimeout(syncNow, 4000); if (status.state !== 'busy') setStatus('pending'); } });
 on('list', () => { if (configured() && !running) { clearTimeout(timer); timer = setTimeout(syncNow, 4000); } });
 addEventListener('focus', () => { if (configured() && Date.now() - lastSync() > 20_000) syncNow(); });
 document.addEventListener('visibilitychange', () => {

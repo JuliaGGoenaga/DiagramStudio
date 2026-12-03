@@ -33,6 +33,12 @@ const D = {
   'Quitar figura': 'Remove figure', 'Borrar carpeta vacía': 'Delete empty folder',
   'Arrastra una figura a una carpeta para moverla. Doble clic en el nombre para renombrar.': 'Drag a figure onto a folder to move it. Double-click a name to rename it.',
   'Aún no hay figuras: usa “Nueva figura”.': 'No figures yet: use “New figure”.',
+  'Aún no hay figuras tuyas: usa “Nueva figura”.': 'No figures of yours yet: use “New figure”.',
+  'Ejemplos': 'Examples', 'de base': 'built-in', 'Copiar a mis figuras': 'Copy to my figures', 'Volver al ejemplo original': 'Back to the original example',
+  'Copiado a tus figuras': 'Copied to your figures',
+  'Vienen con la app. Tus cambios en un ejemplo se quedan en este navegador y no se suben al Gist.': 'They come with the app. Your changes to an example stay in this browser and are not uploaded to the Gist.',
+  '¿Volver al ejemplo original? Se pierden tus cambios en este ejemplo.': 'Go back to the original example? Your changes to this example are lost.',
+  'Sincronizar con GitHub Gist': 'Sync with GitHub Gist',
   'Usa «/» para crear subcarpetas, p. ej. «Tesis/Capítulo 2».': 'Use “/” for sub-folders, e.g. “Thesis/Chapter 2”.',
   'Renombrar figura': 'Rename figure', 'Renombrar carpeta': 'Rename folder', 'Nombre': 'Name', 'Aceptar': 'OK', 'Cancelar': 'Cancel',
   // right panel tabs

@@ -244,7 +244,45 @@ async function renderList() {
   };
   walk('', 0);
   if (S.ref?.type === 'linked') { const l = document.createElement('div'); l.className = 'item active'; l.textContent = '🔗 ' + S.ref.name; out.unshift(l); }
-  if (!files.length) out.push(Object.assign(document.createElement('div'), { className: 'empty', textContent: 'Aún no hay figuras: usa “Nueva figura”.' }));
+  if (!files.length) out.push(Object.assign(document.createElement('div'), { className: 'empty', textContent: 'Aún no hay figuras tuyas: usa “Nueva figura”.' }));
+  // built-in examples: always available, never stored with your figures nor in the Gist
+  const ex = await io.listExamples();
+  if (ex.length) {
+    const exOpen = openFolders.has('::examples') || (!files.length && !openFolders.has('::examples-closed'));
+    const h = document.createElement('div');
+    h.className = 'item folder examples-head';
+    h.innerHTML = `<span class="tw${exOpen ? ' open' : ''}">${icon('chevron', 12)}</span>${icon(exOpen ? 'folderOpen' : 'folder', 15)}<span class="nm">Ejemplos</span><span class="tag">de base</span>`;
+    h.title = 'Vienen con la app. Tus cambios en un ejemplo se quedan en este navegador y no se suben al Gist.';
+    h.addEventListener('click', () => {
+      if (exOpen) { openFolders.delete('::examples'); openFolders.add('::examples-closed'); } else { openFolders.add('::examples'); openFolders.delete('::examples-closed'); }
+      saveOpen(); renderList();
+    });
+    out.push(h);
+    if (exOpen) for (const e of ex) {
+      const d = document.createElement('div');
+      const isCur = S.ref?.type === 'example' && S.ref.name === e.file;
+      d.className = 'item example' + (isCur ? ' active' : '');
+      d.style.paddingLeft = '20px';
+      d.title = e.title || e.file;
+      const edited = !!io.exampleEdit(e.file);
+      d.innerHTML = `<span class="tw"></span>${icon('file', 15)}<span class="nm">${(e.title || e.file).replace(/^Example · /, '').replace(/</g, '&lt;')}</span>`
+        + `<span class="acts"><button class="ib sm" data-act="copy" title="Copiar a mis figuras">${icon('duplicate', 14)}</button>`
+        + (edited ? `<button class="ib sm" data-act="reset" title="Volver al ejemplo original">${icon('back', 14)}</button>` : '') + `</span>`;
+      d.addEventListener('click', async ev => {
+        const act = ev.target.closest('[data-act]')?.dataset.act;
+        if (act === 'copy') {
+          await io.saveNow();
+          const raw = io.exampleEdit(e.file)?.doc || await (await fetch('examples/' + e.file)).json();
+          await io.createNew(raw, raw.meta?.title || e.file.replace(/\.json$/, ''), '');
+          toast('Copiado a tus figuras');
+          return;
+        }
+        if (act === 'reset') { if (confirm('¿Volver al ejemplo original? Se pierden tus cambios en este ejemplo.')) await io.resetExample(e.file); return; }
+        if (!isCur) { await io.saveNow(); await io.openRef({ type: 'example', name: e.file }); setTimeout(zoomFit, 30); }
+      });
+      out.push(d);
+    }
+  }
   box.replaceChildren(...out);
 }
 dropTarget($('docList'), '');
@@ -389,6 +427,7 @@ const hm = t => new Date(t).toLocaleTimeString([], { hour: '2-digit', minute: '2
 function syncLine(st = sync.status) {
   if (!sync.configured()) return L('Sin conectar.', 'Not connected.');
   if (st.state === 'busy') return st.msg || L('Sincronizando…', 'Syncing…');
+  if (st.state === 'pending') return L('Hay cambios que se subirán en unos segundos.', 'There are changes that will be uploaded in a few seconds.');
   if (st.state === 'err') return '⚠ ' + st.msg;
   if (st.state === 'ask') return L('Esperando tu respuesta…', 'Waiting for your answer…');
   const at = sync.lastSync();
@@ -397,6 +436,15 @@ function syncLine(st = sync.status) {
 function paintSync(st = sync.status) {
   const b = $('syncBtn'), state = sync.configured() ? (st.state === 'idle' ? 'ok' : st.state) : 'off';
   b.className = 'sync-btn ' + state;
+  const at = sync.lastSync();
+  b.querySelector('.lbl').textContent = {
+    off: 'Gist',
+    pending: L('Gist · pendiente', 'Gist · pending'),
+    busy: L('Gist · guardando…', 'Gist · saving…'),
+    ok: at ? L(`Gist · guardado ${hm(at)}`, `Gist · saved ${hm(at)}`) : L('Gist · conectado', 'Gist · connected'),
+    err: L('Gist · error', 'Gist · error'),
+    ask: L('Gist · responde', 'Gist · answer'),
+  }[state] || 'Gist';
   b.title = L('Sincronizar con GitHub Gist', 'Sync with GitHub Gist') + ' · ' + syncLine(st);
   const el = document.getElementById('syncStatus');
   if (el) { el.textContent = syncLine(st); el.className = 'sync-status ' + (st.state === 'err' ? 'err' : st.state === 'ok' ? 'ok' : ''); }
@@ -478,6 +526,7 @@ function syncDialog() {
     ? 'Modo <b>local</b>: el agente de tu app de código (Claude Code, Copilot, Codex…) edita <code>diagrams/*.json</code> y esta vista se actualiza sola. También puedes copiar el prompt para un chat.'
     : 'Modo <b>navegador</b>: escribe la petición, copia el prompt, pégalo en Copilot/ChatGPT/Claude y pega aquí su respuesta.';
   io.connectEvents();
+  await io.untangleExamples();
   if (!local) await loadStored();
   paintSync();
   if (!(await io.restoreLast())) {

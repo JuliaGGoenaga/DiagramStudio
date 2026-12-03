@@ -112,17 +112,10 @@ export async function openRef(ref) {
     return loadInto(await r.json(), ref);
   }
   if (ref.type === 'example') {
-    const raw = await (await fetch('examples/' + ref.name, { cache: 'no-store' })).json();
-    // examples are read-only: work on a copy
-    const name = ref.name.replace(/\.json$/, '') + '.json';
-    if (S.mode === 'local') {
-      const exists = (await listLocal()).some(d => d.name === name);
-      if (!exists) await putLocal(name, raw);
-      return openRef({ type: 'local', name });
-    }
-    const docs = browserDocs();
-    if (!docs[name]) { docs[name] = { doc: raw, updated: Date.now() }; localStorage.setItem(LS_DOCS, JSON.stringify(docs)); }
-    return openRef({ type: 'browser', name });
+    // built-in examples: always there, edits kept only in this browser (never in diagrams/ nor the Gist)
+    const own = exampleEdit(ref.name);
+    const raw = own ? own.doc : await (await fetch('examples/' + ref.name, { cache: 'no-store' })).json();
+    return loadInto(raw, { type: 'example', name: ref.name });
   }
   if (ref.type === 'browser') {
     const d = browserDocs()[ref.name];
@@ -171,6 +164,32 @@ export function deleteBrowserDoc(name) {
   emit('list');
 }
 
+// ---------- built-in examples ----------
+const exKey = n => 'ds.ex.' + n;
+export function exampleEdit(name) { try { return JSON.parse(localStorage.getItem(exKey(name)) || 'null'); } catch { return null; } }
+export async function resetExample(name) {
+  localStorage.removeItem(exKey(name));
+  if (S.ref?.type === 'example' && S.ref.name === name) { addVersion('antes de restaurar'); await openRef(S.ref); emit('change-external'); }
+  emit('list');
+}
+/** Earlier versions copied the example into the user's figures: take those copies out again
+ *  (an edited copy becomes this browser's edit of the example), so they never reach the Gist. */
+export async function untangleExamples() {
+  const ex = await listExamples();
+  for (const e of ex) {
+    if (S.mode === 'local') continue; // in local mode diagrams/ is the user's own folder: leave it alone
+    const docs = browserDocs(), d = docs[e.file];
+    if (!d) continue;
+    try {
+      const orig = await (await fetch('examples/' + e.file, { cache: 'no-store' })).json();
+      if (JSON.stringify(d.doc) !== JSON.stringify(orig) && !exampleEdit(e.file)) localStorage.setItem(exKey(e.file), JSON.stringify(d));
+    } catch { continue; }
+    delete docs[e.file];
+    localStorage.setItem(LS_DOCS, JSON.stringify(docs));
+    try { const cur = JSON.parse(localStorage.getItem(LS_CUR) || 'null'); if (cur?.type === 'browser' && cur.name === e.file) localStorage.setItem(LS_CUR, JSON.stringify({ type: 'example', name: e.file })); } catch { /* */ }
+  }
+}
+
 // ---------- save ----------
 async function putLocal(name, doc) {
   const r = await fetch('api/diagrams/' + encodeURIComponent(name), { method: 'PUT', headers: { 'content-type': 'application/json' }, body: JSON.stringify(doc, null, 2) });
@@ -188,6 +207,7 @@ export async function saveNow() {
   try {
     if (ref.type === 'local') await putLocal(ref.name, data);
     else if (ref.type === 'linked') await writeLinked(data);
+    else if (ref.type === 'example') localStorage.setItem(exKey(ref.name), JSON.stringify({ doc: data, updated: Date.now() }));
     else {
       const docs = browserDocs();
       docs[ref.name] = { doc: data, updated: Date.now() };

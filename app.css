@@ -205,3 +205,43 @@ body.multi #canvas svg [data-id] { cursor: copy; }
 .sync-status { margin: 10px 0 4px; font-size: 12.5px; } .sync-status.err { color: #B3261E; } .sync-status.ok { color: #1F7A45; }
 .sync-steps { font-size: 12.5px; line-height: 1.5; padding-left: 18px; margin: 6px 0 10px; }
 .inline-btn { font-size: 11.5px; padding: 2px 8px; margin-top: 4px; }
+
+/* ---------- warm look (like the Planner) with an orange accent ---------- */
+:root {
+  --bg: #F7F6F3; --panel: #FFFFFF; --ink: #1A1917; --muted: #6B6A65; --line: #E6E4DE; --line2: #D6D3CB; --soft: #F0EFE9;
+  --or: #D9731A; --or-d: #B95F12; --or-l: #FCEEDF; --or-m: #F3C9A0; --or-t: #8A4A0E;
+  font-family: system-ui, -apple-system, 'Segoe UI', Inter, sans-serif;
+}
+button { border-color: var(--line2); }
+button:hover { border-color: #C9C5BB; background: var(--soft); }
+button.primary { background: var(--or); border-color: var(--or); color: #fff; }
+button.primary:hover { background: var(--or-d); border-color: var(--or-d); }
+.topbar { box-shadow: inset 0 -2px 0 var(--or-l); }
+.logo { background: var(--or); box-shadow: 5px 5px 0 -1px var(--ink); }
+.mode { background: var(--soft); }
+.ib:hover, .doc-list .item:hover { background: var(--soft); }
+.ib.on { background: var(--or-l); color: var(--or-t); box-shadow: inset 0 0 0 1px var(--or-m); }
+.doc-list .item.active { background: var(--or-l); color: var(--or-t); }
+.doc-list.drop, .doc-list .item.drop { background: #FDF4EA; box-shadow: inset 0 0 0 1px var(--or-m); }
+.tabs button.active { color: var(--or-t); box-shadow: inset 0 -2px 0 var(--or); }
+.seg label:has(input:checked) { background: var(--or); border-color: var(--or); color: #fff; }
+.step .sn { background: var(--or); }
+code { background: var(--soft); }
+.field input:focus, .field select:focus, .field textarea:focus, .doc-title:focus { outline: none; border-color: var(--or-m); box-shadow: 0 0 0 3px var(--or-l); }
+#canvas svg { box-shadow: 0 0 0 1px var(--line), 0 8px 30px rgba(60, 40, 10, .06); }
+.help a, .note a { color: var(--or-d); }
+
+/* Gist status pill */
+.sync-btn { border-radius: 99px; padding: 4px 11px 4px 9px; font-size: 12px; }
+.sync-btn .lbl { white-space: nowrap; }
+.sync-btn.ok { background: #E8F5EE; border-color: #BFE3CD; color: #17633A; }
+.sync-btn.busy, .sync-btn.pending { background: var(--or-l); border-color: var(--or-m); color: var(--or-t); }
+.sync-btn.err, .sync-btn.ask { background: #FCEBEB; border-color: #F0C2C2; color: #A32D2D; }
+.sync-btn.pending .dot { background: var(--or); }
+.sync-btn.busy .dot { background: var(--or); }
+
+.doc-list .examples-head { margin-top: 10px; border-top: 1px solid var(--line); padding-top: 8px; }
+.doc-list .tag { margin-left: auto; font-size: 10px; font-weight: 500; color: var(--or-t); background: var(--or-l); border-radius: 99px; padding: 1px 7px; }
+.doc-list .item.example .nm { color: var(--muted); }
+.doc-list .item.example.active .nm { color: var(--or-t); }
+.brand { white-space: nowrap; }
