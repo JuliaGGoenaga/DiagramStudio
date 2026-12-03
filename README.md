@@ -12,7 +12,17 @@ Interface in **Spanish and English** (button at the top right). No build step, n
 | AI | *Copy prompt* → paste into Copilot / ChatGPT / Claude → *Paste reply* | Claude Code, GitHub Copilot (VS Code) or Codex edit `diagrams/*.json`; the view **reloads by itself** |
 | Where figures are saved | in **your browser** (localStorage) — plus *Download JSON*, or *Link file* (Chrome/Edge) to keep a `.json` on disk in sync | in `diagrams/` on **your computer** (with backups in `diagrams/.history/`) |
 
-Nothing is uploaded anywhere: each person's figures stay in their own browser or on their own computer.
+Nothing is uploaded anywhere unless you choose to: each person's figures stay in their own browser or on their own computer.
+
+### Sync across computers (GitHub Gist)
+
+The **Gist** button keeps all your figures, folders and images in a **secret Gist** in your own GitHub account and syncs them by itself (when something changes, when you come back to the tab and every 2 minutes), in both the browser and the local version.
+
+1. Create a token at [github.com/settings/tokens/new](https://github.com/settings/tokens/new?scopes=gist&description=Diagram%20Studio): *Classic*, tick only **gist**.
+2. Click **Gist**, paste the token and leave the ID empty: the app creates the Gist.
+3. On another computer or browser, paste the same token and the Gist ID.
+
+The newest version of each figure wins; deletions and moves travel too. Images go to a second secret Gist, one file per image. The token is stored only in your browser and only sent to GitHub. Secret Gists are not listed anywhere, but anyone with the link can open them.
 
 ### Local (recommended)
 

@@ -5,6 +5,7 @@ import { resolveTheme, styleOf, color } from './theme.js';
 import { clean, index, contentBox } from './model.js';
 import { along } from './router.js';
 import { wrap, measure } from './text.js';
+import { srcFor } from './assets.js';
 
 export function fileBase() {
   return (S.doc.meta.title || S.ref?.name || 'diagram').replace(/\.json$/i, '').replace(/[^\w\-. ]+/g, '_').trim() || 'diagram';
@@ -81,6 +82,8 @@ const dashType = d => (!d || d === 'none' ? 'solid' : /^[12]\s/.test(d) ? 'sysDo
 
 async function toDataUrl(src) {
   if (!src || src.startsWith('data:')) return src;
+  src = srcFor(src);
+  if (src.startsWith('data:')) return src;
   const r = await fetch(src);
   const b = await r.blob();
   return new Promise(res => { const fr = new FileReader(); fr.onload = () => res(fr.result); fr.readAsDataURL(b); });

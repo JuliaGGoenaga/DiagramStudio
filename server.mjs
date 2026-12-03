@@ -173,6 +173,20 @@ const server = http.createServer(async (req, res) => {
       }
     }
 
+    // images written by the Gist sync: { data: "data:image/png;base64,…" } → assets/<path>
+    const ma = p.match(/^\/api\/assets\/(.+)$/);
+    if (ma && req.method === 'PUT') {
+      const rel = ma[1];
+      if (!rel.startsWith('assets/') || !rel.split('/').every(okSeg) || !/\.(png|jpe?g|webp|gif|svg)$/i.test(rel)) return send(res, 400, { error: 'ruta de imagen no válida' });
+      const { data } = JSON.parse(await body(req));
+      const m64 = String(data || '').match(/^data:[^;,]+;base64,(.*)$/s);
+      if (!m64) return send(res, 400, { error: 'imagen no válida' });
+      const file = path.join(ROOT, rel);
+      await fsp.mkdir(path.dirname(file), { recursive: true });
+      await fsp.writeFile(file, Buffer.from(m64[1], 'base64'));
+      return send(res, 200, { ok: true });
+    }
+
     if (p === '/api/selection' && req.method === 'POST') {
       const txt = await body(req);
       JSON.parse(txt);

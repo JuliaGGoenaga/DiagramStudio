@@ -7,6 +7,8 @@ import * as io from './io.js';
 import { svgString, svgStringInline, pngBlob, pptxBlob, copyPng, download, fileBase } from './export.js';
 import { buildPrompt } from './prompt.js';
 import { icon } from './icons.js';
+import * as sync from './sync.js';
+import { loadStored } from './assets.js';
 
 const $ = id => document.getElementById(id);
 const dlg = $('dlg'), dlgForm = $('dlgForm');
@@ -259,6 +261,7 @@ const commands = {
   new: newDialog,
   help: () => openDialog($('helpText').innerHTML),
   lang: () => setLang(LANG === 'en' ? 'es' : 'en'),
+  sync: syncDialog,
   newFolder: async () => {
     const base = S.ref?.name && S.ref.name.includes('/') ? dirName(S.ref.name) : '';
     const v = await promptName('Nueva carpeta', 'Nueva carpeta', 'Usa «/» para crear subcarpetas, p. ej. «Tesis/Capítulo 2».');
@@ -380,6 +383,85 @@ $('sendAgent').addEventListener('click', async () => {
 });
 on('select', () => { if (S.mode === 'local') io.sendSelection($('agentRequest').value).catch(() => {}); });
 
+// ---------------- Gist sync ----------------
+const L = (es, en) => (LANG === 'en' ? en : es);
+const hm = t => new Date(t).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+function syncLine(st = sync.status) {
+  if (!sync.configured()) return L('Sin conectar.', 'Not connected.');
+  if (st.state === 'busy') return st.msg || L('Sincronizando…', 'Syncing…');
+  if (st.state === 'err') return '⚠ ' + st.msg;
+  if (st.state === 'ask') return L('Esperando tu respuesta…', 'Waiting for your answer…');
+  const at = sync.lastSync();
+  return at ? L(`Sincronizado a las ${hm(at)}`, `Synced at ${hm(at)}`) + (st.figures ? ` · ${st.figures} ${L('figuras', 'figures')} · ${st.images} ${L('imágenes', 'images')}` : '') : L('Conectado.', 'Connected.');
+}
+function paintSync(st = sync.status) {
+  const b = $('syncBtn'), state = sync.configured() ? (st.state === 'idle' ? 'ok' : st.state) : 'off';
+  b.className = 'sync-btn ' + state;
+  b.title = L('Sincronizar con GitHub Gist', 'Sync with GitHub Gist') + ' · ' + syncLine(st);
+  const el = document.getElementById('syncStatus');
+  if (el) { el.textContent = syncLine(st); el.className = 'sync-status ' + (st.state === 'err' ? 'err' : st.state === 'ok' ? 'ok' : ''); }
+}
+on('sync-status', paintSync);
+on('sync-ask', ({ here, there }) => {
+  const up = confirm(L(
+    `El Gist ya tiene ${there} figuras y este ${S.mode === 'local' ? 'ordenador' : 'navegador'} tiene ${here}.\n\nAceptar: juntarlas (se suben también las de aquí).\nCancelar: traer solo las del Gist (las de aquí no se suben, pero no se borran).`,
+    `The Gist already has ${there} figures and this ${S.mode === 'local' ? 'computer' : 'browser'} has ${here}.\n\nOK: merge them (the ones here are uploaded too).\nCancel: only bring the Gist's figures (the ones here are not uploaded, nor deleted).`));
+  sync.syncNow({ uploadHere: up });
+});
+on('sync-lost-current', async () => {
+  const t = await io.listTree();
+  if (t.files[0]) await io.openRef({ type: S.mode === 'local' ? 'local' : 'browser', name: t.files[0].name });
+});
+
+function syncDialog() {
+  const { token, id } = sync.cfg();
+  const planner = !token && sync.plannerToken();
+  openDialog(`
+    <h2>${L('Sincronizar con GitHub Gist', 'Sync with GitHub Gist')}</h2>
+    <p class="note">${L(
+      'Guarda todas tus figuras, carpetas e imágenes en un Gist secreto de tu cuenta de GitHub y las mantiene iguales en todos tus ordenadores y navegadores, como el Planner. Se sincroniza solo al cambiar algo, al volver a la pestaña y cada 2 minutos.',
+      'Keeps all your figures, folders and images in a secret Gist in your GitHub account, the same on every computer and browser, like the Planner. It syncs by itself when something changes, when you come back to the tab and every 2 minutes.')}</p>
+    ${sync.configured() ? '' : `<ol class="sync-steps">
+      <li>${L('Crea un token en', 'Create a token at')} <a href="https://github.com/settings/tokens/new?scopes=gist&description=Diagram%20Studio" target="_blank" rel="noopener">github.com/settings/tokens/new</a>: ${L('<b>Classic</b>, marca solo <b>gist</b> → Generate token.', '<b>Classic</b>, tick only <b>gist</b> → Generate token.')}</li>
+      <li>${L('Pégalo aquí. La primera vez deja el ID vacío: la app crea el Gist.', 'Paste it here. The first time leave the ID empty: the app creates the Gist.')}</li>
+      <li>${L('En otro ordenador o navegador pega el mismo token y el ID del Gist.', 'On another computer or browser paste the same token and the Gist ID.')}</li>
+    </ol>`}
+    <label class="field"><span>Token (ghp_…)</span><input id="syToken" type="password" autocomplete="off" value="${token ? '••••••••' : ''}" ${token ? 'disabled' : ''} placeholder="ghp_…"></label>
+    ${planner ? `<button class="inline-btn" id="syPlanner">${L('Usar el token del Planner', 'Use the Planner token')}</button>` : ''}
+    <label class="field"><span>${L('ID del Gist', 'Gist ID')}</span><input id="syId" value="${id}" ${id ? 'readonly' : ''} placeholder="${L('vacío = crear uno nuevo', 'empty = create a new one')}"></label>
+    ${id ? `<p class="note small"><a href="${sync.gistUrl()}" target="_blank" rel="noopener">${L('Abrir el Gist en GitHub', 'Open the Gist on GitHub')}</a></p>` : ''}
+    <div id="syncStatus" class="sync-status"></div>
+    <p class="note small">${L(
+      'El token se guarda solo en este navegador y solo se envía a GitHub. Los Gists secretos no salen en tu perfil ni en buscadores, pero cualquiera con el enlace puede verlos.',
+      'The token is kept only in this browser and only sent to GitHub. Secret Gists are not listed on your profile or in search engines, but anyone with the link can see them.')}</p>
+    <div class="actions">
+      ${sync.configured() ? `<button id="syOff">${L('Desconectar', 'Disconnect')}</button><button value="cancel">${L('Cerrar', 'Close')}</button><button class="primary" id="syNow">${L('Sincronizar ahora', 'Sync now')}</button>`
+        : `<button value="cancel">${L('Cancelar', 'Cancel')}</button><button class="primary" id="syGo">${L('Conectar', 'Connect')}</button>`}
+    </div>`, f => {
+    paintSync();
+    f.querySelector('#syPlanner')?.addEventListener('click', ev => { ev.preventDefault(); const i = f.querySelector('#syToken'); i.value = sync.plannerToken(); i.dataset.planner = '1'; });
+    f.querySelector('#syNow')?.addEventListener('click', ev => { ev.preventDefault(); sync.syncNow(); });
+    f.querySelector('#syOff')?.addEventListener('click', ev => {
+      ev.preventDefault();
+      if (!confirm(L('¿Desconectar este navegador del Gist? Tus figuras se quedan aquí y en el Gist; solo se deja de sincronizar.', 'Disconnect this browser from the Gist? Your figures stay here and in the Gist; syncing just stops.'))) return;
+      sync.disconnect(); paintSync(); dlg.close();
+    });
+    f.querySelector('#syGo')?.addEventListener('click', async ev => {
+      ev.preventDefault();
+      const tok = f.querySelector('#syToken').value.trim(), gid = f.querySelector('#syId').value.trim();
+      const st = f.querySelector('#syncStatus');
+      if (!tok) { st.textContent = L('Falta el token.', 'The token is missing.'); st.className = 'sync-status err'; return; }
+      st.textContent = L('Conectando…', 'Connecting…'); st.className = 'sync-status';
+      try {
+        await sync.connect(tok, gid);
+        dlg.close();
+        toast(L('Conectado al Gist · sincronizando…', 'Connected to the Gist · syncing…'), 3000);
+        await sync.syncNow();
+      } catch (e) { sync.disconnect(); st.textContent = '⚠ ' + e.message; st.className = 'sync-status err'; }
+    });
+  });
+}
+
 // ---------------- boot ----------------
 (async function boot() {
   $('langBtn').textContent = LANG === 'en' ? 'ES' : 'EN';
@@ -396,6 +478,8 @@ on('select', () => { if (S.mode === 'local') io.sendSelection($('agentRequest').
     ? 'Modo <b>local</b>: el agente de tu app de código (Claude Code, Copilot, Codex…) edita <code>diagrams/*.json</code> y esta vista se actualiza sola. También puedes copiar el prompt para un chat.'
     : 'Modo <b>navegador</b>: escribe la petición, copia el prompt, pégalo en Copilot/ChatGPT/Claude y pega aquí su respuesta.';
   io.connectEvents();
+  if (!local) await loadStored();
+  paintSync();
   if (!(await io.restoreLast())) {
     // the last figure may have been moved to a folder: look for it by file name, else open the first one
     let last = null; try { last = JSON.parse(localStorage.getItem('ds.current') || 'null'); } catch { /* */ }
@@ -410,6 +494,7 @@ on('select', () => { if (S.mode === 'local') io.sendSelection($('agentRequest').
   }
   renderProps(); renderTheme(); draw();
   setTimeout(zoomFit, 60);
+  if (sync.configured()) sync.syncNow();
 })();
 
 window.addEventListener('beforeunload', () => { io.saveNow(); });

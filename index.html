@@ -28,6 +28,7 @@
   <div class="btn-group zoom">
     <button data-cmd="zoomOut">−</button><button data-cmd="zoomFit" id="zoomLabel">100%</button><button data-cmd="zoomIn">+</button>
   </div>
+  <button class="sync-btn off" data-cmd="sync" id="syncBtn" title="Sincronizar con GitHub Gist"><span class="dot"></span>Gist</button>
   <button class="primary" data-cmd="export">Exportar</button>
   <button class="help-btn" data-cmd="help" title="Cómo funciona la app">?</button>
   <button class="lang-btn" data-cmd="lang" id="langBtn" title="English / Español">EN</button>
@@ -152,6 +153,13 @@
         <li><b>Move</b>: drag the figure (or folder) onto a folder; drop it on the empty space to take it to the root.</li>
         <li><b>Rename / remove</b>: hover the row (✎ and 🗑) or double-click the name. Removed figures go to <code>diagrams/.trash/</code>.</li>
       </ul></details>
+    <details><summary>Save to the cloud (Gist)</summary>
+      <ul>
+        <li><b>Gist</b> button (top): connect a secret Gist in your GitHub and your figures, folders and images sync by themselves across computers and browsers.</li>
+        <li>You need a <i>Classic</i> token with only the <b>gist</b> permission. The first time leave the ID empty and the app creates the Gist; on another computer paste the same token and the ID.</li>
+        <li>If the same figure changes in two places, the newest version wins. ⌘Z or <b>Versions</b> bring back the previous one.</li>
+        <li>The dot on the button: grey = not connected · green = up to date · orange = syncing · red = error (click to see it).</li>
+      </ul></details>
     <details><summary>Icon bar (top)</summary>
       <ul>
         <li><b>Insert</b>: boxes (light, dark, outline, accent…), image, junction point, group, labels and free text.</li>
@@ -219,6 +227,13 @@
         <li><b>Nueva carpeta</b> y <b>Nueva figura</b>: iconos de arriba del panel. Con «/» creas subcarpetas («Tesis/Capítulo 2»).</li>
         <li><b>Mover</b>: arrastra la figura (o carpeta) sobre una carpeta; suéltala en el hueco vacío para llevarla a la raíz.</li>
         <li><b>Renombrar / quitar</b>: pasa el ratón por la fila (✎ y 🗑) o doble clic en el nombre. Lo quitado va a <code>diagrams/.trash/</code>.</li>
+      </ul></details>
+    <details><summary>Guardar en la nube (Gist)</summary>
+      <ul>
+        <li>Botón <b>Gist</b> (arriba): conecta un Gist secreto de tu GitHub y tus figuras, carpetas e imágenes se sincronizan solas entre ordenadores y navegadores.</li>
+        <li>Necesitas un token <i>Classic</i> con solo el permiso <b>gist</b>. La primera vez deja el ID vacío y la app crea el Gist; en otro equipo pega el mismo token y el ID.</li>
+        <li>Si la misma figura cambia en dos sitios, gana la versión más reciente. ⌘Z o <b>Versiones</b> recuperan la anterior.</li>
+        <li>El punto del botón: gris = sin conectar · verde = al día · naranja = sincronizando · rojo = error (clic para verlo).</li>
       </ul></details>
     <details><summary>Barra de iconos (arriba)</summary>
       <ul>

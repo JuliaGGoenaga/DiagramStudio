@@ -1,6 +1,7 @@
 // JSON document -> SVG markup. The same function draws the editor view and the clean export.
 import { resolveTheme, styleOf, color } from './theme.js';
 import { wrap, measure, esc } from './text.js';
+import { srcFor } from './assets.js';
 import { nodeFont, index, contentBox } from './model.js';
 import { box, route, along, midSegment } from './router.js';
 
@@ -58,7 +59,7 @@ function renderNode(theme, nd) {
   const strokeAttr = c.stroke === 'none' ? 'stroke="none"' : `stroke="${c.stroke}" stroke-width="${sw}"${L.st.dash && L.st.dash !== 'none' ? ` stroke-dasharray="${L.st.dash}"` : ''}`;
   let s = '';
   if (nd.variant === 'image') {
-    if (nd.src) s += `<image href="${esc(nd.src)}" x="${nd.x}" y="${nd.y}" width="${nd.w}" height="${nd.h}" preserveAspectRatio="xMidYMid meet"/>`;
+    if (nd.src) s += `<image href="${esc(srcFor(nd.src))}" x="${nd.x}" y="${nd.y}" width="${nd.w}" height="${nd.h}" preserveAspectRatio="xMidYMid meet"/>`;
     else s += `<rect x="${nd.x}" y="${nd.y}" width="${nd.w}" height="${nd.h}" fill="${color(theme, 'soft')}" stroke="${color(theme, 'border')}" stroke-dasharray="3 3"/>`;
   } else if (c.fill !== 'none' || c.stroke !== 'none') {
     if (L.shape === 'circle') s += `<ellipse cx="${r1(nd.x + nd.w / 2)}" cy="${r1(nd.y + nd.h / 2)}" rx="${r1(nd.w / 2)}" ry="${r1(nd.h / 2)}" fill="${c.fill}" ${strokeAttr}/>`;
