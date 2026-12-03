@@ -1,0 +1,5 @@
+.DS_Store
+exports/
+# Your own figures stay on your computer: only the example is versioned.
+diagrams/*
+!diagrams/example_workflow.json

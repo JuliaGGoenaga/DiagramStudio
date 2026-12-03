@@ -1,0 +1,288 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Diagram Studio</title>
+<link rel="stylesheet" href="app.css">
+</head>
+<body>
+<header class="topbar">
+  <button class="icon" data-cmd="toggleLeft" title="Mostrar/ocultar panel izquierdo">◧</button>
+  <div class="brand"><span class="logo"></span>Diagram Studio</div>
+  <input id="docTitle" class="doc-title" spellcheck="false" title="Título del diagrama">
+  <span id="modeBadge" class="mode"></span>
+  <span id="saveState" class="save-state"></span>
+  <div class="spacer"></div>
+  <div class="btn-group">
+    <button data-cmd="new" title="Nuevo diagrama">Nuevo</button>
+    <button data-cmd="import" title="Importar archivo .json">Importar</button>
+    <button data-cmd="paste" title="Pegar el JSON que te devuelve el LLM">Pegar JSON</button>
+    <button data-cmd="link" id="linkBtn" title="Enlazar un archivo .json del disco: se recarga si otro programa lo cambia (Chrome/Edge)">Enlazar archivo</button>
+    <button data-cmd="versions" title="Versiones guardadas">Versiones</button>
+  </div>
+  <div class="btn-group">
+    <button data-cmd="undo" title="Deshacer (⌘Z)">↶</button>
+    <button data-cmd="redo" title="Rehacer (⇧⌘Z)">↷</button>
+  </div>
+  <div class="btn-group zoom">
+    <button data-cmd="zoomOut">−</button><button data-cmd="zoomFit" id="zoomLabel">100%</button><button data-cmd="zoomIn">+</button>
+  </div>
+  <button class="primary" data-cmd="export">Exportar</button>
+  <button class="help-btn" data-cmd="help" title="Cómo funciona la app">?</button>
+  <button class="lang-btn" data-cmd="lang" id="langBtn" title="English / Español">EN</button>
+  <button class="icon" data-cmd="toggleRight" title="Mostrar/ocultar panel derecho">◨</button>
+</header>
+<nav class="toolbar" id="toolbar"></nav>
+
+<main class="layout">
+  <aside class="left">
+    <div class="left-head">
+      <h3>Figuras</h3>
+      <div class="spacer"></div>
+      <button class="ib" data-cmd="newFolder" title="Nueva carpeta" id="btnNewFolder"></button>
+      <button class="ib" data-cmd="new" title="Nueva figura" id="btnNewFig"></button>
+    </div>
+    <div id="docList" class="doc-list" title=""></div>
+    <p class="note small list-hint">Arrastra una figura a una carpeta para moverla. Doble clic en el nombre para renombrar.</p>
+  </aside>
+
+  <section class="stage" id="stage">
+    <div class="canvas-wrap" id="canvasWrap"><div id="canvas"></div></div>
+    <div class="hint" id="hint">Arrastra en vacío o dentro de un grupo: selección por área · grupos: clic en su borde o etiqueta · Shift o botón de selección múltiple: añadir a la selección · Doble clic: editar texto · ⌫ borrar · ⌘D duplicar · flechas: mover</div>
+  </section>
+
+  <aside class="right">
+    <nav class="tabs">
+      <button data-tab="props" class="active">Propiedades</button>
+      <button data-tab="theme">Tema</button>
+      <button data-tab="llm">Pedir a la IA</button>
+    </nav>
+    <div class="tab" id="tab-props"></div>
+    <div class="tab hidden" id="tab-theme"></div>
+    <div class="tab hidden" id="tab-llm">
+      <p class="note small intro">Hay dos formas de pedir a una IA que cree o cambie la figura. La app no lleva IA dentro: la usas desde tu programa de siempre.</p>
+
+      <details class="tcard" id="llmAgent" open>
+        <summary>A · Con Claude Code (o Copilot / Codex) en esta carpeta</summary>
+        <p class="note small">Lo más cómodo si tienes esta app abierta en local (en la cabecera pone «Local · agente conectado»).</p>
+        <ol class="steps">
+          <li><b>Selecciona</b> en la figura lo que quieres cambiar (opcional).</li>
+          <li><b>Escríbelo en el chat</b> de Claude Code, por ejemplo: <em>«en la figura abierta, pon las cajas seleccionadas en una fila y en color de variables»</em>.</li>
+          <li>El agente edita el archivo <code>.json</code> de la figura y <b>la vista se actualiza sola</b>. Si no te gusta, ⌘Z.</li>
+        </ol>
+        <p class="note small">El agente ve qué figura tienes abierta y qué has seleccionado (se guarda solo en <code>diagrams/.selection.json</code>). Si prefieres, escribe la petición aquí y pulsa el botón; luego en el chat basta con decir <em>«haz lo que pide .selection.json»</em>.</p>
+        <label class="field"><span>Petición (opcional)</span>
+          <textarea id="agentRequest" rows="3" placeholder="Ej.: alinea las cajas seleccionadas y ponlas en color de objetivos"></textarea>
+        </label>
+        <button id="sendAgent">Dejar la petición al agente</button>
+      </details>
+
+      <details class="tcard" id="llmChat">
+        <summary>B · Con un chat web (Copilot, ChatGPT, Claude.ai)</summary>
+        <p class="note small">Para cuando usas la app sin agente (por ejemplo, publicada en GitHub Pages). Sigue los pasos en orden:</p>
+        <div class="step"><span class="sn">1</span><div class="sb"><b>Escribe lo que quieres</b>
+          <textarea id="llmRequest" rows="4" placeholder="Ej.: Crea un diagrama de flujo con 5 pasos… / Pon las cajas seleccionadas en una fila…"></textarea>
+          <label class="check"><input type="checkbox" id="llmIncludeDoc" checked> Incluir la figura actual (desmárcalo para crear una desde cero)</label>
+          <label class="check"><input type="checkbox" id="llmOnlySel"> Cambiar solo lo seleccionado</label></div></div>
+        <div class="step"><span class="sn">2</span><div class="sb"><b>Copia el prompt</b> (instrucciones de estilo + figura + petición)
+          <div class="row"><button class="primary" id="copyPrompt">Copiar prompt</button>
+          <button id="downloadPrompt" class="linklike" title="Si el chat corta los prompts largos, descárgalo y adjúntalo como archivo">o descargarlo como .txt</button></div></div></div>
+        <div class="step"><span class="sn">3</span><div class="sb"><b>Pégalo en un chat</b> y envíalo (puedes adjuntar una captura de referencia)
+          <div class="row links">
+            <a href="https://copilot.microsoft.com/" target="_blank" rel="noopener">Copilot ↗</a>
+            <a href="https://chatgpt.com/" target="_blank" rel="noopener">ChatGPT ↗</a>
+            <a href="https://claude.ai/new" target="_blank" rel="noopener">Claude ↗</a></div></div></div>
+        <div class="step"><span class="sn">4</span><div class="sb"><b>Copia toda su respuesta y pégala aquí</b>. Se aplica como versión nueva (⌘Z la deshace).
+          <div class="row"><button data-cmd="paste">Pegar respuesta</button></div></div></div>
+      </details>
+      <div id="llmMode" class="hidden"></div>
+      <div id="agentBox" class="hidden"></div>
+    </div>
+  </aside>
+</main>
+
+<dialog id="dlg"><form method="dialog" id="dlgForm"></form></dialog>
+<template id="tab-llm-en">
+      <p class="note small intro">There are two ways to ask an AI to create or change the figure. The app has no AI inside: you use the one you already have.</p>
+
+      <details class="tcard" id="llmAgent" open>
+        <summary>A · With Claude Code (or Copilot / Codex) in this folder</summary>
+        <p class="note small">The easiest way when the app runs locally (the header says “Local · agent connected”).</p>
+        <ol class="steps">
+          <li><b>Select</b> what you want to change in the figure (optional).</li>
+          <li><b>Write it in the chat</b> of Claude Code, e.g. <em>“in the open figure, put the selected boxes in a row and in the variables colour”</em>.</li>
+          <li>The agent edits the figure's <code>.json</code> file and <b>the view updates by itself</b>. Don't like it? ⌘Z.</li>
+        </ol>
+        <p class="note small">The agent sees which figure is open and what you selected (saved automatically in <code>diagrams/.selection.json</code>). If you prefer, write the request here and press the button; then in the chat just say <em>“do what .selection.json asks”</em>.</p>
+        <label class="field"><span>Request (optional)</span>
+          <textarea id="agentRequest" rows="3" placeholder="E.g.: align the selected boxes and give them the objectives colour"></textarea>
+        </label>
+        <button id="sendAgent">Leave the request for the agent</button>
+      </details>
+
+      <details class="tcard" id="llmChat">
+        <summary>B · With a web chat (Copilot, ChatGPT, Claude.ai)</summary>
+        <p class="note small">For when you use the app without an agent (e.g. published on GitHub Pages). Follow the steps in order:</p>
+        <div class="step"><span class="sn">1</span><div class="sb"><b>Write what you want</b>
+          <textarea id="llmRequest" rows="4" placeholder="E.g.: Create a 5-step flowchart… / Put the selected boxes in a row…"></textarea>
+          <label class="check"><input type="checkbox" id="llmIncludeDoc" checked> Include the current figure (untick to create one from scratch)</label>
+          <label class="check"><input type="checkbox" id="llmOnlySel"> Change only the selection</label></div></div>
+        <div class="step"><span class="sn">2</span><div class="sb"><b>Copy the prompt</b> (style instructions + figure + request)
+          <div class="row"><button class="primary" id="copyPrompt">Copy prompt</button>
+          <button id="downloadPrompt" class="linklike" title="If the chat cuts long prompts, download it and attach it as a file">or download it as .txt</button></div></div></div>
+        <div class="step"><span class="sn">3</span><div class="sb"><b>Paste it into a chat</b> and send it (you can attach a reference screenshot)
+          <div class="row links">
+            <a href="https://copilot.microsoft.com/" target="_blank" rel="noopener">Copilot ↗</a>
+            <a href="https://chatgpt.com/" target="_blank" rel="noopener">ChatGPT ↗</a>
+            <a href="https://claude.ai/new" target="_blank" rel="noopener">Claude ↗</a></div></div></div>
+        <div class="step"><span class="sn">4</span><div class="sb"><b>Copy its whole reply and paste it here</b>. It is applied as a new version (⌘Z undoes it).
+          <div class="row"><button data-cmd="paste">Paste reply</button></div></div></div>
+      </details>
+      <div id="llmMode" class="hidden"></div>
+      <div id="agentBox" class="hidden"></div>
+</template>
+<template id="helpText-en">
+  <h2>How Diagram Studio works</h2>
+  <div class="help">
+    <details open><summary>Figures and folders (left panel)</summary>
+      <ul>
+        <li>Click a figure to open it. Changes are saved automatically to its <code>.json</code> file in <code>diagrams/</code>.</li>
+        <li><b>New folder</b> and <b>New figure</b>: icons at the top of the panel. Use “/” for sub-folders (“Thesis/Chapter 2”).</li>
+        <li><b>Move</b>: drag the figure (or folder) onto a folder; drop it on the empty space to take it to the root.</li>
+        <li><b>Rename / remove</b>: hover the row (✎ and 🗑) or double-click the name. Removed figures go to <code>diagrams/.trash/</code>.</li>
+      </ul></details>
+    <details><summary>Icon bar (top)</summary>
+      <ul>
+        <li><b>Insert</b>: boxes (light, dark, outline, accent…), image, junction point, group, labels and free text.</li>
+        <li><b>Edit</b>: multiple selection, connect (select 2+ boxes in order), duplicate, delete.</li>
+        <li><b>Layers</b>: to front, forward, backward, to back.</li>
+        <li><b>Align</b>: align, centre, distribute, same size, fit box to text and grid.</li>
+        <li>Hover an icon to see its name.</li>
+      </ul></details>
+    <details><summary>Select and move</summary>
+      <ul>
+        <li>Click to select; drag to move. Arrow keys: 1 px (with Shift, 8 px).</li>
+        <li><b>Several</b>: Shift + click, or turn on the <b>multiple selection</b> icon and each click adds or removes.</li>
+        <li><b>By area</b>: drag from empty space or from inside a group.</li>
+        <li><b>Groups</b> (containers): grab them by their border or label.</li>
+        <li>Double-click a text to edit it. ⌘Z undo, ⇧⌘Z redo, ⌘D duplicate, ⌫ delete.</li>
+      </ul></details>
+    <details><summary>Layers (what is in front)</summary>
+      <ul>
+        <li>⌘] forward · ⌘[ backward · ⇧⌘] to front · ⇧⌘[ to back (or the Layers icons).</li>
+        <li>Order changes among elements of the same type. Always: groups behind → arrows → boxes and images → free texts in front.</li>
+        <li>If you need a background behind an image, use a box and send it to the back.</li>
+      </ul></details>
+    <details><summary>Properties (right panel)</summary>
+      <ul>
+        <li>Changes only the selection: text, size, colour by meaning (variables, constraints…), alignment, position.</li>
+        <li>With nothing selected: title, figure caption and canvas size.</li>
+      </ul></details>
+    <details><summary>Theme</summary>
+      <ul>
+        <li>Changes the look of <b>the whole open figure</b> at once (not the others): font, sizes, corners, line widths and colours.</li>
+        <li><b>Colours by meaning</b>: each thesis concept has a colour with three versions (line, fill, text). Under each colour you see which concepts use it.</li>
+        <li><b>Use for new figures</b>: keeps the current theme for the figures you create from now on.</li>
+      </ul></details>
+    <details><summary>Ask the AI</summary>
+      <ul>
+        <li>The app has no AI inside: you use your own.</li>
+        <li><b>With Claude Code</b> (or Copilot/Codex in this folder): select what you want to change and ask in its chat. It edits the file and the view updates by itself.</li>
+        <li><b>With a web chat</b>: write the request → <b>Copy prompt</b> → paste it into the chat → copy its reply → <b>Paste reply</b>.</li>
+        <li>Everything can be undone with ⌘Z or in <b>Versions</b>.</li>
+      </ul></details>
+    <details><summary>Export</summary>
+      <ul>
+        <li><b>SVG</b> (vector, editable text), <b>PNG</b> (×1–×8, transparent or white background), <b>PowerPoint</b> (editable shapes) and <b>JSON</b>.</li>
+        <li>“Crop to content” removes the spare canvas; “Copy PNG” puts it on the clipboard to paste into Word or PowerPoint.</li>
+      </ul></details>
+    <details><summary>Acknowledgements</summary>
+      <p>Diagram Studio learned from these open-source projects. Thank you to their authors:</p>
+      <ul>
+        <li><a href="https://github.com/gitbrent/PptxGenJS" target="_blank" rel="noopener"><b>PptxGenJS</b></a> · Brent Ely — exports to PowerPoint (included, MIT)</li>
+        <li><a href="https://github.com/eraserlabs/eraser-diagrams" target="_blank" rel="noopener"><b>eraser-diagrams</b></a> · Eraser — diagrams defined as data, with the style kept apart</li>
+        <li><a href="https://github.com/cathrynlavery/diagram-design" target="_blank" rel="noopener"><b>diagram-design</b></a> · Cathryn Lavery — design rules: one or two accents, no shadows, right-angle arrows</li>
+        <li><a href="https://github.com/MitchStares/drawio-design" target="_blank" rel="noopener"><b>drawio-design</b></a> · Mitch Stares — rules for clean AI-generated diagrams</li>
+        <li><a href="https://github.com/DayuanJiang/next-ai-draw-io" target="_blank" rel="noopener"><b>next-ai-draw-io</b></a> · Dayuan Jiang — ask the AI to change only the selected shapes; version history</li>
+      </ul>
+      <p class="muted">Only ideas were taken from them; PptxGenJS is the only code included.</p></details>
+  </div>
+  <div class="actions"><button value="cancel" class="primary">Got it</button></div>
+</template>
+<template id="helpText">
+  <h2>Cómo funciona Diagram Studio</h2>
+  <div class="help">
+    <details open><summary>Figuras y carpetas (panel izquierdo)</summary>
+      <ul>
+        <li>Clic en una figura para abrirla. Los cambios se guardan solos en su archivo <code>.json</code> de <code>diagrams/</code>.</li>
+        <li><b>Nueva carpeta</b> y <b>Nueva figura</b>: iconos de arriba del panel. Con «/» creas subcarpetas («Tesis/Capítulo 2»).</li>
+        <li><b>Mover</b>: arrastra la figura (o carpeta) sobre una carpeta; suéltala en el hueco vacío para llevarla a la raíz.</li>
+        <li><b>Renombrar / quitar</b>: pasa el ratón por la fila (✎ y 🗑) o doble clic en el nombre. Lo quitado va a <code>diagrams/.trash/</code>.</li>
+      </ul></details>
+    <details><summary>Barra de iconos (arriba)</summary>
+      <ul>
+        <li><b>Insertar</b>: cajas (clara, oscura, contorno, acento…), imagen, punto de unión, grupo, etiquetas y texto libre.</li>
+        <li><b>Editar</b>: selección múltiple, conectar (selecciona 2+ cajas en orden), duplicar, borrar.</li>
+        <li><b>Capas</b>: al frente, adelante, atrás, al fondo.</li>
+        <li><b>Alinear</b>: alinear, centrar, distribuir, igualar tamaño, ajustar la caja al texto y rejilla.</li>
+        <li>Pasa el ratón por un icono para ver su nombre.</li>
+      </ul></details>
+    <details><summary>Seleccionar y mover</summary>
+      <ul>
+        <li>Clic para seleccionar; arrastra para mover. Flechas del teclado: 1 px (con Shift, 8 px).</li>
+        <li><b>Varios</b>: Shift + clic, o activa el icono de <b>selección múltiple</b> y cada clic añade o quita.</li>
+        <li><b>Por área</b>: arrastra desde un hueco vacío o desde dentro de un grupo.</li>
+        <li><b>Grupos</b> (recuadros contenedores): se cogen por su borde o su etiqueta.</li>
+        <li>Doble clic sobre un texto para editarlo. ⌘Z deshace, ⇧⌘Z rehace, ⌘D duplica, ⌫ borra.</li>
+      </ul></details>
+    <details><summary>Capas (qué queda delante)</summary>
+      <ul>
+        <li>⌘] adelante · ⌘[ atrás · ⇧⌘] al frente · ⇧⌘[ al fondo (o los iconos de Capas).</li>
+        <li>El orden cambia entre elementos del mismo tipo. Siempre: grupos detrás → flechas → cajas e imágenes → textos libres delante.</li>
+        <li>Si necesitas un fondo detrás de una imagen, usa una caja y envíala al fondo.</li>
+      </ul></details>
+    <details><summary>Propiedades (panel derecho)</summary>
+      <ul>
+        <li>Cambia solo lo seleccionado: texto, tamaño, color por significado (variables, restricciones…), alineación, posición.</li>
+        <li>Sin nada seleccionado: título, pie de figura y tamaño del lienzo.</li>
+      </ul></details>
+    <details><summary>Tema</summary>
+      <ul>
+        <li>Cambia el aspecto de <b>toda la figura abierta</b> a la vez (no de las demás): fuente, tamaños, esquinas, grosores y colores.</li>
+        <li><b>Colores por significado</b>: cada concepto de la tesis tiene un color con tres versiones (línea, fondo, texto). Debajo de cada color ves qué conceptos lo usan.</li>
+        <li><b>Usar para figuras nuevas</b>: guarda el tema actual para las figuras que crees a partir de ahora.</li>
+      </ul></details>
+    <details><summary>Pedir a la IA</summary>
+      <ul>
+        <li>La app no lleva IA dentro: usas la tuya.</li>
+        <li><b>Con Claude Code</b> (o Copilot/Codex en esta carpeta): selecciona lo que quieras cambiar y pídeselo en su chat. Edita el archivo y la vista se actualiza sola.</li>
+        <li><b>Con un chat web</b>: escribe la petición → <b>Copiar prompt</b> → pégalo en el chat → copia su respuesta → <b>Pegar respuesta</b>.</li>
+        <li>Todo se puede deshacer con ⌘Z o en <b>Versiones</b>.</li>
+      </ul></details>
+    <details><summary>Exportar</summary>
+      <ul>
+        <li><b>SVG</b> (vectorial, texto editable), <b>PNG</b> (×1–×8, fondo transparente o blanco), <b>PowerPoint</b> (formas editables) y <b>JSON</b>.</li>
+        <li>«Recorte al contenido» quita el lienzo sobrante; «Copiar PNG» lo deja en el portapapeles para pegarlo en Word o PowerPoint.</li>
+      </ul></details>
+    <details><summary>Agradecimientos</summary>
+      <p>Diagram Studio aprendió de estos proyectos de código abierto. Gracias a sus autores:</p>
+      <ul>
+        <li><a href="https://github.com/gitbrent/PptxGenJS" target="_blank" rel="noopener"><b>PptxGenJS</b></a> · Brent Ely — exportación a PowerPoint (incluida, MIT)</li>
+        <li><a href="https://github.com/eraserlabs/eraser-diagrams" target="_blank" rel="noopener"><b>eraser-diagrams</b></a> · Eraser — diagramas definidos como datos, con el estilo aparte</li>
+        <li><a href="https://github.com/cathrynlavery/diagram-design" target="_blank" rel="noopener"><b>diagram-design</b></a> · Cathryn Lavery — reglas de diseño: uno o dos acentos, sin sombras, flechas en ángulo recto</li>
+        <li><a href="https://github.com/MitchStares/drawio-design" target="_blank" rel="noopener"><b>drawio-design</b></a> · Mitch Stares — reglas para diagramas limpios generados con IA</li>
+        <li><a href="https://github.com/DayuanJiang/next-ai-draw-io" target="_blank" rel="noopener"><b>next-ai-draw-io</b></a> · Dayuan Jiang — pedir a la IA que cambie solo lo seleccionado; historial de versiones</li>
+      </ul>
+      <p class="muted">De ellos solo se tomaron ideas; PptxGenJS es el único código incluido.</p></details>
+  </div>
+  <div class="actions"><button value="cancel" class="primary">Entendido</button></div>
+</template>
+<input type="file" id="fileInput" accept=".json,application/json" hidden>
+<input type="file" id="imgInput" accept="image/*" hidden>
+<div id="toast" class="toast"></div>
+
+<script src="vendor/pptxgen.bundle.js"></script>
+<script type="module" src="js/main.js"></script>
+</body>
+</html>

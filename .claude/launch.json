@@ -1,0 +1,17 @@
+{
+  "version": "0.0.1",
+  "configurations": [
+    {
+      "name": "diagram-studio (local + agente)",
+      "runtimeExecutable": "node",
+      "runtimeArgs": ["server.mjs"],
+      "port": 5178
+    },
+    {
+      "name": "diagram-studio (estático, como GitHub Pages)",
+      "runtimeExecutable": "python3",
+      "runtimeArgs": ["-m", "http.server", "5179", "--bind", "127.0.0.1"],
+      "port": 5179
+    }
+  ]
+}
