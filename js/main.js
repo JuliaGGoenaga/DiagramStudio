@@ -4,7 +4,9 @@ import { emptyDoc, extractJson, normalize, clean } from './model.js';
 import { draw, setZoom, zoomFit, addElement, deleteSelection, duplicate, connect, arrange } from './editor.js';
 import { renderProps, renderTheme } from './inspector.js';
 import * as io from './io.js';
-import { svgString, svgStringInline, pngBlob, pptxBlob, copyPng, download, fileBase } from './export.js';
+import { svgString, svgStringInline, pngBlob, pptxBlob, copyPng, download, fileBase, zipBlob } from './export.js';
+import { resolveTheme, styleOf } from './theme.js';
+import { nodeColors } from './render.js';
 import { buildPrompt } from './prompt.js';
 import { icon } from './icons.js';
 import * as sync from './sync.js';
@@ -48,12 +50,30 @@ function pasteDialog() {
   });
 }
 
-function exportDialog() {
+// every figure of a folder (and its sub-folders), as normalised docs: [{ rel, doc }]
+async function folderDocs(folder) {
+  const pre = folder ? folder + '/' : '';
+  const { files } = await io.listTree();
+  const out = [];
+  for (const f of files.filter(x => x.name.startsWith(pre))) {
+    let raw;
+    if (S.mode === 'local') { const r = await fetch('api/diagrams/' + encodeURIComponent(f.name), { cache: 'no-store' }); if (!r.ok) continue; raw = await r.json(); }
+    else raw = JSON.parse(localStorage.getItem('ds.docs') || '{}')[f.name]?.doc;
+    if (raw) out.push({ rel: f.name.slice(pre.length).replace(/\.json$/, ''), doc: normalize(raw).doc });
+  }
+  return out;
+}
+
+function exportDialog(folderArg) {
   const last = JSON.parse(localStorage.getItem('ds.export') || '{}');
-  const o = { format: 'svg', bg: 'none', scale: 4, crop: 'content', margin: 16, ...last };
+  const curFolder = S.ref && (S.ref.type === 'local' || S.ref.type === 'browser') ? dirName(S.ref.name) : '';
+  const o = { format: 'svg', bg: 'none', scale: 4, crop: 'content', margin: 16, ...last, scope: typeof folderArg === 'string' ? 'folder' : 'figure' };
+  const folder = typeof folderArg === 'string' ? folderArg : curFolder;
   const radio = (name, val, label) => `<label><input type="radio" name="${name}" value="${val}" ${String(o[name]) === String(val) ? 'checked' : ''}>${label}</label>`;
+  const canFolder = typeof folderArg === 'string' || !!curFolder;
   openDialog(`
     <h2>Exportar</h2>
+    ${canFolder ? `<div class="field"><span>Qué</span><div class="seg">${radio('scope', 'figure', 'Esta figura')}${radio('scope', 'folder', `Carpeta entera «${(folder || 'todas').replace(/</g, '&lt;')}» (.zip)`)}</div></div>` : ''}
     <div class="field"><span>Formato</span><div class="seg">
       ${radio('format', 'svg', 'SVG (vectorial)')}${radio('format', 'png', 'PNG')}${radio('format', 'pptx', 'PowerPoint (editable)')}${radio('format', 'json', 'JSON')}</div></div>
     <div class="field"><span>Fondo</span><div class="seg">${radio('bg', 'none', 'Transparente')}${radio('bg', '#FFFFFF', 'Blanco')}</div></div>
@@ -68,7 +88,7 @@ function exportDialog() {
     <div class="actions"><button value="cancel">Cerrar</button><button id="expCopy">Copiar PNG</button><button class="primary" id="expGo">Descargar</button></div>`, f => {
     const read = () => {
       const fd = new FormData(f);
-      const v = { format: fd.get('format'), bg: fd.get('bg'), scale: Number(fd.get('scale')), crop: fd.get('crop'), margin: Number(fd.get('margin') || 0) };
+      const v = { format: fd.get('format'), bg: fd.get('bg'), scale: Number(fd.get('scale')), crop: fd.get('crop'), margin: Number(fd.get('margin') || 0), scope: fd.get('scope') || 'figure' };
       localStorage.setItem('ds.export', JSON.stringify(v));
       return v;
     };
@@ -78,6 +98,22 @@ function exportDialog() {
       const v = read();
       const opts = { background: v.bg, scale: v.scale, crop: v.crop, margin: v.margin };
       try {
+        if (v.scope === 'folder') {
+          const docs = await folderDocs(folder);
+          if (!docs.length) throw new Error('La carpeta no tiene figuras');
+          const entries = [];
+          const ext = { svg: '.svg', png: `@${v.scale}x.png`, pptx: '.pptx', json: '.json' }[v.format];
+          for (const [i, d] of docs.entries()) {
+            err.textContent = `Exportando ${i + 1} de ${docs.length}…`;
+            const one = { ...opts, doc: d.doc };
+            const data = v.format === 'svg' ? await svgStringInline(one) : v.format === 'png' ? await pngBlob(one) : v.format === 'pptx' ? await pptxBlob(one) : JSON.stringify(clean(d.doc), null, 2);
+            entries.push({ name: d.rel + ext, data });
+          }
+          err.textContent = '';
+          download(await zipBlob(entries), (folder ? folder.split('/').pop() : 'figuras') + '_' + v.format + '.zip');
+          toast(`Exportadas ${docs.length} figuras`);
+          return;
+        }
         const base = fileBase();
         if (v.format === 'svg') download(new Blob([await svgStringInline(opts)], { type: 'image/svg+xml' }), base + '.svg');
         else if (v.format === 'png') download(await pngBlob(opts), `${base}@${v.scale}x.png`);
@@ -223,11 +259,12 @@ async function renderList() {
     const open = openFolders.has(name);
     d.innerHTML = (isFile ? `<span class="tw"></span>${icon('file', 15)}` : `<span class="tw${open ? ' open' : ''}">${icon('chevron', 12)}</span>${icon(open ? 'folderOpen' : 'folder', 15)}`)
       + `<span class="nm">${label.replace(/</g, '&lt;')}</span>`
-      + `<span class="acts"><button class="ib sm" data-act="rename" title="Renombrar">${icon('rename', 14)}</button><button class="ib sm" data-act="delete" title="${isFile ? 'Quitar figura' : 'Borrar carpeta vacía'}">${icon('delete', 14)}</button></span>`;
+      + `<span class="acts">${isFile ? '' : `<button class="ib sm" data-act="export" title="Exportar la carpeta entera">${icon('download', 14)}</button>`}<button class="ib sm" data-act="rename" title="Renombrar">${icon('rename', 14)}</button><button class="ib sm" data-act="delete" title="${isFile ? 'Quitar figura' : 'Borrar carpeta vacía'}">${icon('delete', 14)}</button></span>`;
     d.addEventListener('dragstart', ev => { ev.dataTransfer.setData(DRAG_T, name); ev.dataTransfer.effectAllowed = 'move'; });
     d.addEventListener('click', async ev => {
       const act = ev.target.closest('[data-act]')?.dataset.act;
       if (act === 'rename') return renameItem(name);
+      if (act === 'export') { await io.saveNow(); return exportDialog(name); }
       if (act === 'delete') return deleteItem(name);
       if (isFile) { if (name !== cur) { await io.saveNow(); await io.openRef({ type: kind, name }); setTimeout(zoomFit, 30); } }
       else { open ? openFolders.delete(name) : openFolders.add(name); saveOpen(); renderList(); }
@@ -302,7 +339,7 @@ const commands = {
   sync: syncDialog,
   newFolder: async () => {
     const base = S.ref?.name && S.ref.name.includes('/') ? dirName(S.ref.name) : '';
-    const v = await promptName('Nueva carpeta', 'Nueva carpeta', 'Usa «/» para crear subcarpetas, p. ej. «Tesis/Capítulo 2».');
+    const v = await promptName('Nueva carpeta', 'Nueva carpeta', 'Usa «/» para crear subcarpetas, p. ej. «Proyecto/Capítulo 2».');
     if (v) { try { await io.makeFolder(v.split('/').map(safe).join('/')); } catch (e) { toast(e.message, 4000); } }
   },
   multi: () => { S.multi = !S.multi; syncToggles(); toast(S.multi ? 'Selección múltiple: cada clic añade o quita' : 'Selección normal'); },
@@ -420,6 +457,23 @@ $('sendAgent').addEventListener('click', async () => {
   if (await io.sendSelection($('agentRequest').value)) toast('Petición guardada. En el chat de Claude Code di: «haz lo que pide .selection.json»', 4500);
 });
 on('select', () => { if (S.mode === 'local') io.sendSelection($('agentRequest').value).catch(() => {}); });
+
+// ---------------- toolbar box icons take the open figure's colours ----------------
+function paintToolbar() {
+  if (!S.doc) return;
+  const theme = resolveTheme(S.doc), tb = $('toolbar');
+  for (const v of ['light', 'dark', 'outline', 'accent', 'accentSolid', 'ghost', 'pill', 'badge']) {
+    try {
+      const nd = { variant: v }, c = nodeColors(theme, styleOf(theme, 'node', nd), nd);
+      tb.style.setProperty(`--tb-${v}-f`, c.fill === 'none' ? 'none' : c.fill);
+      tb.style.setProperty(`--tb-${v}-s`, c.stroke === 'none' ? (c.fill === 'none' ? 'currentColor' : c.fill) : c.stroke);
+      tb.style.setProperty(`--tb-${v}-t`, c.text);
+    } catch { /* keep defaults */ }
+  }
+}
+on('doc', paintToolbar);
+on('change', paintToolbar);
+on('change-external', paintToolbar);
 
 // ---------------- Gist sync ----------------
 const L = (es, en) => (LANG === 'en' ? en : es);

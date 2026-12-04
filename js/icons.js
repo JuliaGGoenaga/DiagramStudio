@@ -1,14 +1,15 @@
 // Small line icons (24×24, currentColor) for the toolbar and the figure list.
 const I = {
   // insert
-  light: '<rect x="3.5" y="6.5" width="17" height="11" rx="2.5" fill="#E6EBF3" stroke="#9AA6B8"/>',
-  dark: '<rect x="3.5" y="6.5" width="17" height="11" rx="2.5" fill="#16306B" stroke="#16306B"/>',
-  outline: '<rect x="3.5" y="6.5" width="17" height="11" rx="2.5"/>',
-  accent: '<rect x="3.5" y="6.5" width="17" height="11" rx="2.5" fill="#FDEBDD" stroke="#E5782A"/>',
-  accentSolid: '<rect x="3.5" y="6.5" width="17" height="11" rx="2.5" fill="#E5782A" stroke="#E5782A"/>',
-  ghost: '<rect x="3.5" y="6.5" width="17" height="11" rx="2.5" stroke-dasharray="2.5 2"/>',
-  pill: '<rect x="2.5" y="8" width="19" height="8" rx="4" fill="#16306B" stroke="#16306B"/><path d="M7 12h10" stroke="#fff"/>',
-  badge: '<circle cx="12" cy="12" r="6" fill="#E5782A" stroke="#E5782A"/><path d="M12 9.5v5" stroke="#fff"/>',
+  // box icons follow the open figure's colours (CSS variables set in main.js from its theme)
+  light: '<rect x="3.5" y="6.5" width="17" height="11" rx="2.5" style="fill:var(--tb-light-f,#E6EBF3);stroke:var(--tb-light-s,#9AA6B8)"/>',
+  dark: '<rect x="3.5" y="6.5" width="17" height="11" rx="2.5" style="fill:var(--tb-dark-f,#16306B);stroke:var(--tb-dark-s,#16306B)"/>',
+  outline: '<rect x="3.5" y="6.5" width="17" height="11" rx="2.5" style="fill:var(--tb-outline-f,none);stroke:var(--tb-outline-s,currentColor)"/>',
+  accent: '<rect x="3.5" y="6.5" width="17" height="11" rx="2.5" style="fill:var(--tb-accent-f,#FDEBDD);stroke:var(--tb-accent-s,#E5782A)"/>',
+  accentSolid: '<rect x="3.5" y="6.5" width="17" height="11" rx="2.5" style="fill:var(--tb-accentSolid-f,#E5782A);stroke:var(--tb-accentSolid-s,#E5782A)"/>',
+  ghost: '<rect x="3.5" y="6.5" width="17" height="11" rx="2.5" stroke-dasharray="2.5 2" style="fill:var(--tb-ghost-f,none);stroke:var(--tb-ghost-s,currentColor)"/>',
+  pill: '<rect x="2.5" y="8" width="19" height="8" rx="4" style="fill:var(--tb-pill-f,#16306B);stroke:var(--tb-pill-s,#16306B)"/><path d="M7 12h10" style="stroke:var(--tb-pill-t,#fff)"/>',
+  badge: '<circle cx="12" cy="12" r="6" style="fill:var(--tb-badge-f,#E5782A);stroke:var(--tb-badge-s,#E5782A)"/><path d="M12 9.5v5" style="stroke:var(--tb-badge-t,#fff)"/>',
   textbox: '<rect x="3.5" y="5.5" width="17" height="13" rx="2" stroke-dasharray="2 2"/><path d="M8.5 9h7M12 9v7"/>',
   image: '<rect x="3.5" y="5.5" width="17" height="13" rx="2"/><circle cx="9" cy="10" r="1.6"/><path d="M4 17l5-4.5 3.5 3 3-2.5L20 17"/>',
   point: '<path d="M4 12h16M12 4v16" stroke="#B5BCC6"/><circle cx="12" cy="12" r="2.6" fill="currentColor"/>',
@@ -44,6 +45,7 @@ const I = {
   file: '<path d="M6.5 3.5h7l4 4v13h-11z"/><path d="M13.5 3.5v4h4"/>',
   rename: '<path d="M4 20h4L19 9l-4-4L4 16z"/>',
   chevron: '<path d="M9 6l6 6-6 6"/>',
+  download: '<path d="M12 4v11m-4.5-4.5L12 15l4.5-4.5M5 19.5h14"/>',
   more: '<circle cx="6" cy="12" r="1.3" fill="currentColor"/><circle cx="12" cy="12" r="1.3" fill="currentColor"/><circle cx="18" cy="12" r="1.3" fill="currentColor"/>',
 };
 

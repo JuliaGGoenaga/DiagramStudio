@@ -39,7 +39,8 @@ const D = {
   'Vienen con la app. Tus cambios en un ejemplo se quedan en este navegador y no se suben al Gist.': 'They come with the app. Your changes to an example stay in this browser and are not uploaded to the Gist.',
   '¿Volver al ejemplo original? Se pierden tus cambios en este ejemplo.': 'Go back to the original example? Your changes to this example are lost.',
   'Sincronizar con GitHub Gist': 'Sync with GitHub Gist',
-  'Usa «/» para crear subcarpetas, p. ej. «Tesis/Capítulo 2».': 'Use “/” for sub-folders, e.g. “Thesis/Chapter 2”.',
+  'Qué': 'What', 'Esta figura': 'This figure', 'Exportar la carpeta entera': 'Export the whole folder', 'La carpeta no tiene figuras': 'The folder has no figures',
+  'Usa «/» para crear subcarpetas, p. ej. «Proyecto/Capítulo 2».': 'Use “/” for sub-folders, e.g. “Project/Chapter 2”.',
   'Renombrar figura': 'Rename figure', 'Renombrar carpeta': 'Rename folder', 'Nombre': 'Name', 'Aceptar': 'OK', 'Cancelar': 'Cancel',
   // right panel tabs
   'Propiedades': 'Properties', 'Tema': 'Theme', 'Pedir a la IA': 'Ask the AI',
@@ -78,11 +79,11 @@ const D = {
   'Radio de esquinas': 'Corner radius', '0 = esquinas rectas': '0 = square corners', 'Margen interior': 'Inner padding', 'del borde al texto': 'from border to text',
   'Grosor de borde': 'Border width', 'Grosor de línea': 'Line width', 'Tamaño de la punta': 'Arrowhead size',
   'Colores por significado': 'Colours by meaning',
-  'Cada concepto de la tesis tiene su color (debajo del nombre ves qué conceptos lo usan). Cada color tiene tres versiones: línea (bordes y rellenos sólidos), fondo (rellenos suaves) y texto. Si cambias uno, cambian todos los elementos de esa figura que lo usan.':
-    'Each thesis concept has its colour (under each name you see which concepts use it). Each colour has three versions: line (borders and solid fills), background (soft fills) and text. Change one and every element of this figure that uses it changes.',
+  'Cada concepto del proyecto tiene su color (debajo del nombre ves qué conceptos lo usan). Cada color tiene tres versiones: línea (bordes y rellenos sólidos), fondo (rellenos suaves) y texto. Si cambias uno, cambian todos los elementos de esa figura que lo usan.':
+    'Each project concept has its colour (under each name you see which concepts use it). Each colour has three versions: line (borders and solid fills), background (soft fills) and text. Change one and every element of this figure that uses it changes.',
   'Color · conceptos': 'Colour · concepts', 'línea': 'line', 'fondo': 'fill', '+ Añadir tono': '+ Add tone',
   'Colores generales': 'General colours', 'Neutros y acento: los usan las cajas sin color de significado.': 'Neutrals and accent: used by boxes without a meaning colour.',
-  'Elegir paleta…': 'Choose palette…', 'Tesis · negro + naranja': 'Thesis · navy + orange', 'Monocromo': 'Monochrome', 'Azul académico': 'Academic blue', 'Verde': 'Green', 'Violeta': 'Violet',
+  'Elegir paleta…': 'Choose palette…', 'Proyecto · negro + naranja': 'Project · navy + orange', 'Monocromo': 'Monochrome', 'Azul académico': 'Academic blue', 'Verde': 'Green', 'Violeta': 'Violet',
   'Texto secundario': 'Secondary text', 'Gris claro': 'Light grey', 'Bordes': 'Borders', 'Relleno suave': 'Soft fill', 'Navy': 'Navy', 'Fondo de caja': 'Box background',
   'Blanco': 'White', 'Acento suave': 'Soft accent', 'Texto acento': 'Accent text',
   'textos normales': 'normal texts', 'subtítulos y notas': 'subtitles and notes', 'bordes discontinuos': 'dashed borders', 'color de las flechas': 'arrow colour',
@@ -130,6 +131,8 @@ const P = [
   [/^auto · (\d+) cajas$/, 'auto · $1 boxes'],
   [/^Versiones de “(.*)”$/, 'Versions of “$1”'],
   [/^Guardado (.*)$/, 'Saved $1'],
+  [/^Carpeta entera «(.*)» \(\.zip\)$/, 'Whole folder “$1” (.zip)'],
+  [/^Exportando (\d+) de (\d+)…$/, 'Exporting $1 of $2…'], [/^Exportadas (\d+) figuras$/, 'Exported $1 figures'],
   [/^Aplicado con (\d+) aviso\(s\)$/, 'Applied with $1 warning(s)'],
   [/^Prompt copiado \((.*) caracteres\) · es largo: si el chat lo corta, usa «Prompt \.txt» y adjúntalo$/, 'Prompt copied ($1 characters) · it is long: if the chat cuts it, use the .txt and attach it'],
   [/^Prompt copiado \((.*) caracteres\)$/, 'Prompt copied ($1 characters)'],

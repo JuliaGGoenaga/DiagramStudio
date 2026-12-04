@@ -334,7 +334,7 @@ function pickImage(n) {
 
 // ---------------- Theme tab ----------------
 const PRESETS = {
-  'Tesis · negro + naranja': {},
+  'Proyecto · negro + naranja': {},
   'Monocromo': { colors: { accent: '#2A2F37', accentSoft: '#E6E8EB', accentInk: '#2A2F37' } },
   'Azul académico': { colors: { accent: '#2F6FDE', accentSoft: '#E5EEFD', accentInk: '#1D4FA8', dark: '#1F2A3C' } },
   'Verde': { colors: { accent: '#2E9D6A', accentSoft: '#E1F3EA', accentInk: '#1D6E49' } },
@@ -434,7 +434,7 @@ export function renderTheme() {
       trow('Grosor de línea', null, num(['edgeWidth'], 0.2, 'px')),
       trow('Tamaño de la punta', null, num(['arrowSize'], 0.5, 'px'))),
 
-    section('Colores por significado', 'Cada concepto de la tesis tiene su color (debajo del nombre ves qué conceptos lo usan). Cada color tiene tres versiones: línea (bordes y rellenos sólidos), fondo (rellenos suaves) y texto. Si cambias uno, cambian todos los elementos de esa figura que lo usan.',
+    section('Colores por significado', 'Cada concepto del proyecto tiene su color (debajo del nombre ves qué conceptos lo usan). Cada color tiene tres versiones: línea (bordes y rellenos sólidos), fondo (rellenos suaves) y texto. Si cambias uno, cambian todos los elementos de esa figura que lo usan.',
       h('div', { class: 'thead tones' }, h('span', {}, 'Color · conceptos'), h('span', {}, 'línea'), h('span', {}, 'fondo'), h('span', {}, 'texto')),
       ...Object.entries(t.tones || {}).map(([name, tone]) => h('div', { class: 'tone-row' },
         h('div', { class: 'tl' }, h('span', {}, name), usedBy[name] ? h('small', {}, usedBy[name].join(', ')) : null),
