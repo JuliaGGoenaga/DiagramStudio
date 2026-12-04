@@ -110,7 +110,7 @@ async function sha(s) {
   const h = await crypto.subtle.digest('SHA-1', new TextEncoder().encode(s));
   return [...new Uint8Array(h)].map(b => b.toString(16).padStart(2, '0')).join('');
 }
-const srcsOf = doc => (doc?.nodes || []).map(n => n.src).filter(isFileSrc);
+const srcsOf = doc => (doc?.nodes || []).flatMap(n => [n.src, n.srcOriginal]).filter(isFileSrc);
 
 // ---------- the sync itself ----------
 let running = null, again = false;

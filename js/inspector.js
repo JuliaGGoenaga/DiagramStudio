@@ -3,6 +3,7 @@ import { S, on, change, emit, select, toast } from './state.js';
 import { index, autoSize } from './model.js';
 import { resolveTheme, VARIANTS, FONT_CHOICES, DEFAULT_THEME, deepMerge, setUserDefaultTheme, baseTheme, toneOf } from './theme.js';
 import { bboxOf } from './render.js';
+import { cropDialog, trimMargins, restoreOriginal } from './crop.js';
 
 const props = document.getElementById('tab-props');
 const themeTab = document.getElementById('tab-theme');
@@ -139,6 +140,7 @@ function nodePanel(els, theme) {
       field('número / letra', 'text', () => n.number, v => { if (v) n.number = v; else delete n.number; }),
       field('estilo nº', 'select', () => n.numberStyle || 'circle', v => { n.numberStyle = v; }, { options: [['circle', 'círculo'], ['letter', 'letra']] })));
   }
+  out.push(h('h4', {}, 'Posición y forma'));
   out.push(h('div', { class: 'grid2' },
     field('alineación', 'select', () => n.align || '', v => all('align', v), { options: [['', 'auto'], ['left', 'izquierda'], ['center', 'centro'], ['right', 'derecha']] }),
     field('forma', 'select', () => n.shape || '', v => all('shape', v), { options: [['', 'variante'], ['rect', 'rectángulo'], ['pill', 'pastilla'], ['circle', 'círculo']] })));
@@ -146,7 +148,12 @@ function nodePanel(els, theme) {
     out.push(geometry(n));
     out.push(field('grupo', 'select', () => n.group || '', v => { if (v) n.group = v; else delete n.group; }, { options: [['', '(ninguno)'], ...S.doc.groups.map(g => [g.id, `${g.label || g.id}`])] }));
     if (n.variant === 'image') {
+      out.push(h('h4', {}, 'Imagen'));
       out.push(h('div', { class: 'row' }, h('button', { onclick: () => pickImage(n) }, 'Elegir imagen…')));
+      if (n.src) out.push(h('div', { class: 'row' },
+        h('button', { onclick: () => cropDialog(n) }, 'Recortar…'),
+        h('button', { onclick: () => trimMargins(n), title: 'Quita los bordes blancos o transparentes alrededor del dibujo' }, 'Quitar márgenes'),
+        ...(n.srcOriginal ? [h('button', { onclick: () => restoreOriginal(n), title: 'Volver a la imagen sin recortar' }, 'Original')] : [])));
       out.push(field('o URL / ruta', 'text', () => (n.src || '').startsWith('data:') ? '(imagen incrustada)' : n.src, v => { if (v && v !== '(imagen incrustada)') n.src = v; }));
     }
   } else {
@@ -166,7 +173,7 @@ function nodePanel(els, theme) {
   out.push(h('div', { class: 'grid2' },
     field('tamaño subtítulo', 'number', () => styleGet(n, 'subSize'), styleSetter(els, 'subSize'), { step: 0.5 }),
     colorField('color subtítulo', theme, () => styleGet(n, 'sub'), styleSetter(els, 'sub'))));
-  out.push(h('div', { class: 'row' },
+  out.push(h('div', { class: 'row keep-out' },
     h('button', { onclick: () => change(() => { for (const e of els) delete e.style; }) }, 'Quitar estilo propio'),
     h('button', { onclick: () => change(() => { for (const e of els) Object.assign(e, autoSize(theme, { ...e })); }) }, 'Ajustar al texto')));
   return out;
@@ -300,7 +307,7 @@ export function renderProps() {
   const theme = resolveTheme(S.doc);
   const items = [...S.sel].map(id => idx.get(id)).filter(Boolean);
   props.replaceChildren();
-  if (!items.length) { props.append(...docPanel()); return; }
+  if (!items.length) { props.append(...sectionize(docPanel(), null)); return; }
   const kind = items[0].kind;
   const same = items.every(i => i.kind === kind);
   const els = items.map(i => i.el);
@@ -316,7 +323,30 @@ export function renderProps() {
     h('button', { 'data-cmd': 'back', title: 'Al fondo (⇧⌘[)' }, 'Al fondo')));
   if (!same) { props.append(h('p', { class: 'empty' }, 'Selección mixta: usa Organizar (alinear, distribuir) o selecciona elementos del mismo tipo para editar sus propiedades.')); return; }
   const panel = { nodes: nodePanel, groups: groupPanel, labels: labelPanel, edges: edgePanel }[kind](els, theme);
-  props.append(...panel.filter(Boolean));
+  props.append(...sectionize(panel.filter(Boolean), kind === 'nodes' ? 'Contenido' : 'General'));
+}
+
+// Fold the flat list of fields into collapsible cards, one per heading (like the Theme tab).
+// The first card starts open; the others remember what you open while you work.
+function sectionize(list, firstTitle) {
+  const out = [];
+  let cur = null;
+  const card = title => {
+    const key = 'ds.propOpen.' + title, saved = sessionStorage.getItem(key);
+    const d = h('details', { class: 'tcard' }, h('summary', {}, title));
+    d.open = saved === null ? !out.some(x => x.tagName === 'DETAILS') : saved === '1';
+    d.addEventListener('toggle', () => sessionStorage.setItem(key, d.open ? '1' : '0'));
+    out.push(d);
+    return d;
+  };
+  for (const el of list) {
+    if (!el) continue;
+    if (el.classList?.contains('keep-out')) { out.push(el); cur = null; continue; }
+    if (el.tagName === 'H4') { cur = card(el.textContent); continue; }
+    if (!cur) { if (!firstTitle) { out.push(el); continue; } cur = card(firstTitle); }
+    cur.append(el);
+  }
+  return out;
 }
 
 function pickImage(n) {

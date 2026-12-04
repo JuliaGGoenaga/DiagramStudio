@@ -245,3 +245,12 @@ code { background: var(--soft); }
 .doc-list .item.example .nm { color: var(--muted); }
 .doc-list .item.example.active .nm { color: var(--or-t); }
 .brand { white-space: nowrap; }
+
+/* image crop */
+.crop-stage { position: relative; margin: 10px auto; background: repeating-conic-gradient(#EEE 0 25%, #FFF 0 50%) 0 0 / 16px 16px; border: 1px solid var(--line); user-select: none; }
+.crop-stage img, .crop-stage svg { position: absolute; inset: 0; display: block; }
+.crop-stage svg { cursor: crosshair; touch-action: none; }
+.crop-mask { fill: rgba(26, 25, 23, .45); }
+.crop-rect { fill: none; stroke: var(--or); stroke-width: 2; stroke-dasharray: 6 4; }
+.grid4 { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
+dialog .actions .spacer { flex: 1; }
