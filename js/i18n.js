@@ -1,7 +1,7 @@
 // Interface language (ES / EN). The app is written in Spanish; in English every interface
 // text node and tooltip is swapped through the dictionary below as it appears on screen.
 // The figure itself (canvas) and the figure names in the list are never translated.
-export const LANG = localStorage.getItem('ds.lang') === 'en' ? 'en' : 'es';
+export const LANG = localStorage.getItem('ds.lang') === 'es' ? 'es' : 'en'; // English unless Spanish was chosen
 export function setLang(l) { localStorage.setItem('ds.lang', l); location.reload(); }
 
 const D = {
@@ -203,3 +203,4 @@ if (LANG === 'en') {
   window.prompt = (m, d) => p(t(m), d);
 }
 document.documentElement.dataset.lang = LANG;
+document.documentElement.lang = LANG;
