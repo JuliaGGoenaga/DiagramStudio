@@ -85,6 +85,7 @@ export async function moveItem(from, to) {
   emit('list');
 }
 export async function removeItem(name) {
+  if (S.ref && S.ref.name === name) forgetCurrent();
   if (S.mode === 'local') await post('api/delete', { name });
   else if (name.endsWith('.json')) { const docs = browserDocs(); delete docs[name]; localStorage.setItem(LS_DOCS, JSON.stringify(docs)); }
   else {
@@ -106,7 +107,20 @@ export function loadInto(raw, ref, opts = {}) {
   return warnings;
 }
 
-export async function openRef(ref) {
+const refKey = r => r ? `${r.type}:${r.name}` : '';
+const gone = new Set();                                        // figures deleted while open: never write them back
+/** The open figure no longer exists (deleted here or by the sync): drop its pending save. */
+export function forgetCurrent() { clearTimeout(timer); if (S.ref) gone.add(refKey(S.ref)); }
+const inflight = new Map();                                    // figure -> save still being written
+export async function openRef(ref, { skipSave = false } = {}) {
+  // Save the figure being left in the background (no waiting), unless asked not to.
+  if (skipSave) clearTimeout(timer);
+  else if (S.ref) {
+    const k = refKey(S.ref), p = saveNow().finally(() => { if (inflight.get(k) === p) inflight.delete(k); });
+    inflight.set(k, p);
+  }
+  await inflight.get(refKey(ref));                             // reopening a figure whose save is still on its way
+  gone.delete(refKey(ref));
   if (ref.type === 'local') {
     const r = await fetch('api/diagrams/' + encodeURIComponent(ref.name), { cache: 'no-store' });
     if (!r.ok) throw new Error('No se pudo abrir ' + ref.name);
@@ -170,7 +184,7 @@ const exKey = n => 'ds.ex.' + n;
 export function exampleEdit(name) { try { return JSON.parse(localStorage.getItem(exKey(name)) || 'null'); } catch { return null; } }
 export async function resetExample(name) {
   localStorage.removeItem(exKey(name));
-  if (S.ref?.type === 'example' && S.ref.name === name) { addVersion('antes de restaurar'); await openRef(S.ref); emit('change-external'); }
+  if (S.ref?.type === 'example' && S.ref.name === name) { addVersion('antes de restaurar'); await openRef(S.ref, { skipSave: true }); emit('change-external'); }
   emit('list');
 }
 /** Earlier versions copied the example into the user's figures: take those copies out again
@@ -200,10 +214,10 @@ async function putLocal(name, doc) {
 let timer = 0, lastSaved = '', lastVersionAt = 0;
 export async function saveNow() {
   clearTimeout(timer);
-  const ref = S.ref;
-  if (!ref) return;
-  if (hasEmbedded(S.doc)) { try { await externalize(S.doc); emit('render'); } catch { /* keep them embedded */ } }
-  const data = clean(S.doc);
+  const ref = S.ref, doc = S.doc;                              // hold on to them: another figure may open meanwhile
+  if (!ref || gone.has(refKey(ref))) return;
+  if (hasEmbedded(doc)) { try { await externalize(doc); if (S.doc === doc) emit('render'); } catch { /* keep them embedded */ } }
+  const data = clean(doc);
   const str = JSON.stringify(data);
   if (str === lastSaved) return;
   try {
@@ -213,6 +227,7 @@ export async function saveNow() {
     trimVersions();                                            // make room: old versions go first
     try { await writeRef(ref, data); } catch (e2) { return failSave(e2); }
   }
+  if (S.doc !== doc) return;                                   // another figure is open now
   lastSaved = str;
   setState('Guardado ' + new Date().toLocaleTimeString().slice(0, 5));
   if (Date.now() - lastVersionAt > 90_000) { addVersion('auto'); lastVersionAt = Date.now(); }

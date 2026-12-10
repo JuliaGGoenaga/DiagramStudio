@@ -266,7 +266,7 @@ async function renderList() {
       if (act === 'rename') return renameItem(name);
       if (act === 'export') { await io.saveNow(); return exportDialog(name); }
       if (act === 'delete') return deleteItem(name);
-      if (isFile) { if (name !== cur) { await io.saveNow(); await io.openRef({ type: kind, name }); setTimeout(zoomFit, 30); } }
+      if (isFile) { if (name !== cur) { await io.openRef({ type: kind, name }); setTimeout(zoomFit, 30); } }
       else { open ? openFolders.delete(name) : openFolders.add(name); saveOpen(); renderList(); }
     });
     d.addEventListener('dblclick', ev => { if (!ev.target.closest('[data-act]') && ev.target.closest('.nm')) { ev.preventDefault(); renameItem(name); } });
@@ -315,7 +315,7 @@ async function renderList() {
           return;
         }
         if (act === 'reset') { if (confirm('¿Volver al ejemplo original? Se pierden tus cambios en este ejemplo.')) await io.resetExample(e.file); return; }
-        if (!isCur) { await io.saveNow(); await io.openRef({ type: 'example', name: e.file }); setTimeout(zoomFit, 30); }
+        if (!isCur) { await io.openRef({ type: 'example', name: e.file }); setTimeout(zoomFit, 30); }
       });
       out.push(d);
     }
@@ -511,6 +511,7 @@ on('sync-ask', ({ here, there }) => {
   sync.syncNow({ uploadHere: up });
 });
 on('sync-lost-current', async () => {
+  io.forgetCurrent();
   const t = await io.listTree();
   if (t.files[0]) await io.openRef({ type: S.mode === 'local' ? 'local' : 'browser', name: t.files[0].name });
 });
@@ -599,5 +600,7 @@ function syncDialog() {
 })();
 
 window.addEventListener('beforeunload', () => { io.saveNow(); });
+window.addEventListener('pagehide', () => { io.saveNow(); });
+document.addEventListener('visibilitychange', () => { if (document.hidden) io.saveNow(); });
 // handy for debugging from the console
 window.ds = { S, emit };
