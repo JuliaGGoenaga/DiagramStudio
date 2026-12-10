@@ -251,9 +251,9 @@ export function viewCenter() {
   return { x: (wrapEl.scrollLeft + wrapEl.clientWidth / 2 - 40) / S.zoom, y: (wrapEl.scrollTop + wrapEl.clientHeight / 2 - 40) / S.zoom };
 }
 
-export function addElement(spec, extra = {}) {
+export function addElement(spec, extra = {}, at = null) {
   const [kind, variant] = spec.split(':');
-  const c = viewCenter();
+  const c = at || viewCenter();
   const theme = resolveTheme(S.doc);
   let el;
   change(doc => {
@@ -333,6 +333,58 @@ function pasteClip(offset = 16) {
   select(added);
 }
 export function duplicate() { copySel(); pasteClip(); }
+
+// ---------- images from the clipboard or dropped files ----------
+const CLIP_MARK = 'diagram-studio:copy';
+let copiedAt = 0, pasteSeen = false;
+const typingIn = t => t?.closest?.('input, textarea, select, [contenteditable], dialog');
+
+function readDataUrl(blob) {
+  return new Promise((ok, ko) => { const rd = new FileReader(); rd.onload = () => ok(rd.result); rd.onerror = ko; rd.readAsDataURL(blob); });
+}
+function imageSize(src) {
+  return new Promise(ok => { const im = new Image(); im.onload = () => ok([im.naturalWidth, im.naturalHeight]); im.onerror = () => ok([160, 120]); im.src = src; });
+}
+
+/** Put an image file on the canvas: fills the selected empty image box, or adds a new one (at `at`, or the view centre). */
+export async function addImageFile(blob, at) {
+  const src = await readDataUrl(blob);
+  const [iw, ih] = await imageSize(src);
+  const idx = index(S.doc);
+  const one = S.sel.size === 1 ? idx.get([...S.sel][0]) : null;
+  if (one?.kind === 'nodes' && one.el.variant === 'image' && !one.el.src) {
+    const n = one.el;
+    change(() => { n.src = src; n.h = Math.max(8, Math.round(n.w * ih / iw)); });
+    return n;
+  }
+  const k = Math.min(1, 360 / iw, 360 / ih);                       // keep big screenshots at a sensible size
+  const w = Math.max(16, snap(iw * k, 8)), h = Math.max(16, Math.round(ih * k));
+  return addElement('node:image', { src, w, h }, at);
+}
+
+window.addEventListener('copy', ev => {
+  if (typingIn(ev.target) || Date.now() - copiedAt > 500 || !clipboard?.length) return;
+  ev.clipboardData.setData('text/plain', CLIP_MARK);              // so a later paste knows our boxes are the newest copy
+  ev.preventDefault();
+});
+
+window.addEventListener('paste', ev => {
+  if (typingIn(ev.target)) return;
+  pasteSeen = true;
+  const dt = ev.clipboardData;
+  if (dt?.getData('text/plain') === CLIP_MARK && clipboard) { ev.preventDefault(); pasteClip(24); return; }
+  const file = [...(dt?.items || [])].find(i => i.kind === 'file' && i.type.startsWith('image/'))?.getAsFile();
+  if (file) { ev.preventDefault(); addImageFile(file).catch(e => toast(e.message)); return; }
+  if (clipboard) { ev.preventDefault(); pasteClip(24); }
+});
+
+wrapEl.addEventListener('drop', ev => {
+  const files = [...(ev.dataTransfer?.files || [])].filter(f => f.type.startsWith('image/'));
+  if (!files.length) return;
+  ev.preventDefault(); ev.stopPropagation();
+  const p = toDoc(ev);
+  (async () => { for (const [i, f] of files.entries()) await addImageFile(f, { x: p.x + i * 24, y: p.y + i * 24 }); })().catch(e => toast(e.message));
+});
 
 export function connect() {
   const its = selected(['nodes', 'groups']);
@@ -434,8 +486,13 @@ window.addEventListener('keydown', ev => {
   if (mod && k.toLowerCase() === 'd') { ev.preventDefault(); duplicate(); return; }
   if (mod && (k === ']' || k === '}' || ev.code === 'BracketRight')) { ev.preventDefault(); arrange(ev.shiftKey ? 'front' : 'forward'); return; }
   if (mod && (k === '[' || k === '{' || ev.code === 'BracketLeft')) { ev.preventDefault(); arrange(ev.shiftKey ? 'back' : 'backward'); return; }
-  if (mod && k.toLowerCase() === 'c') { copySel(); return; }
-  if (mod && k.toLowerCase() === 'v') { if (clipboard) { ev.preventDefault(); pasteClip(24); } return; }
+  if (mod && k.toLowerCase() === 'c') { copySel(); copiedAt = Date.now(); return; }
+  if (mod && k.toLowerCase() === 'v') {
+    // The browser fires a 'paste' event next (it may hold an image). If none comes, paste our own copy.
+    pasteSeen = false;
+    setTimeout(() => { if (!pasteSeen && clipboard) pasteClip(24); }, 80);
+    return;
+  }
   if (mod && k.toLowerCase() === 'a') { ev.preventDefault(); select(['groups', 'nodes', 'labels'].flatMap(k2 => S.doc[k2].map(e => e.id))); return; }
   if (k === 'Backspace' || k === 'Delete') { ev.preventDefault(); deleteSelection(); return; }
   if (k === 'Escape') { select([]); return; }
