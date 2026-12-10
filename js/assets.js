@@ -1,5 +1,7 @@
 // Images that live as files (src "assets/…"). In local mode the server serves them from disk.
 // In the browser they are kept in IndexedDB (no 5 MB limit like localStorage) and drawn from memory.
+import { S } from './state.js';
+
 const DB = 'ds-assets', ST = 'files';
 let dbp = null;
 const mem = new Map(); // path -> data URL
@@ -33,4 +35,35 @@ export async function loadStored() {
     keys.forEach((k, i) => mem.set(k, vals[i]));
   } catch { /* IndexedDB unavailable (private mode): images just won't show */ }
   return mem.size;
+}
+
+// ---------- images kept as files instead of inside the figure ----------
+// A figure that holds its images as data URLs fills the browser's 5 MB localStorage quickly
+// (and every saved version copies them again). Images are stored once, by content, under assets/img/.
+const EXT = { 'image/png': 'png', 'image/jpeg': 'jpg', 'image/jpg': 'jpg', 'image/gif': 'gif', 'image/webp': 'webp', 'image/svg+xml': 'svg' };
+async function sha(s) {
+  const h = await crypto.subtle.digest('SHA-1', new TextEncoder().encode(s));
+  return [...new Uint8Array(h)].map(b => b.toString(16).padStart(2, '0')).join('');
+}
+const written = new Set();
+/** Save a data URL as an image file (disk in local mode, IndexedDB in the browser) and return its path. */
+export async function storeImage(dataUrl) {
+  const ext = EXT[(dataUrl.match(/^data:([^;,]+)/) || [])[1]] || 'png';
+  const path = `assets/img/${(await sha(dataUrl)).slice(0, 20)}.${ext}`;
+  if (written.has(path) || mem.has(path)) return path;
+  if (S.mode === 'local') {
+    const r = await fetch('api/assets/' + encodeURIComponent(path), { method: 'PUT', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ data: dataUrl }) });
+    if (!r.ok) throw new Error('No se pudo guardar la imagen');
+    mem.set(path, dataUrl);
+  } else await putStored(path, dataUrl);
+  written.add(path);
+  return path;
+}
+const isData = s => typeof s === 'string' && s.startsWith('data:image/');
+export const hasEmbedded = doc => (doc?.nodes || []).some(n => isData(n.src) || isData(n.srcOriginal));
+/** Move the embedded images of a figure out to files. Changes doc in place; returns true when something moved. */
+export async function externalize(doc) {
+  let moved = false;
+  for (const n of doc?.nodes || []) for (const k of ['src', 'srcOriginal']) if (isData(n[k])) { n[k] = await storeImage(n[k]); moved = true; }
+  return moved;
 }

@@ -3,6 +3,7 @@ import { S, on, emit, change, snapshot, select, toggle, undo, redo, toast } from
 import { renderSVG, bboxOf, rotOf } from './render.js';
 import { index, uid, autoSize, snap, KINDS } from './model.js';
 import { resolveTheme } from './theme.js';
+import { storeImage } from './assets.js';
 
 const canvas = document.getElementById('canvas');
 const wrapEl = document.getElementById('canvasWrap');
@@ -405,8 +406,9 @@ function imageSize(src) {
 
 /** Put an image file on the canvas: fills the selected empty image box, or adds a new one (at `at`, or the view centre). */
 export async function addImageFile(blob, at) {
-  const src = await readDataUrl(blob);
-  const [iw, ih] = await imageSize(src);
+  const data = await readDataUrl(blob);
+  const [iw, ih] = await imageSize(data);
+  const src = await storeImage(data);
   const idx = index(S.doc);
   const one = S.sel.size === 1 ? idx.get([...S.sel][0]) : null;
   if (one?.kind === 'nodes' && one.el.variant === 'image' && !one.el.src) {

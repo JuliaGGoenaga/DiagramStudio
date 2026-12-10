@@ -10,7 +10,7 @@ import { nodeColors } from './render.js';
 import { buildPrompt } from './prompt.js';
 import { icon } from './icons.js';
 import * as sync from './sync.js';
-import { loadStored } from './assets.js';
+import { loadStored, storeImage } from './assets.js';
 
 const $ = id => document.getElementById(id);
 const dlg = $('dlg'), dlgForm = $('dlgForm');
@@ -368,7 +368,7 @@ document.addEventListener('click', ev => {
       inp.onchange = () => {
         const f = inp.files[0]; if (!f) return;
         const rd = new FileReader();
-        rd.onload = () => change(() => { el.src = rd.result; });
+        rd.onload = async () => { try { const src = await storeImage(rd.result); change(() => { el.src = src; }); } catch (e) { toast(e.message); } };
         rd.readAsDataURL(f); inp.value = '';
       };
       inp.click();
@@ -578,6 +578,7 @@ function syncDialog() {
     : 'Modo <b>navegador</b>: escribe la petición, copia el prompt, pégalo en Copilot/ChatGPT/Claude y pega aquí su respuesta.';
   io.connectEvents();
   await io.untangleExamples();
+  io.freeSpace().catch(() => {});
   if (!local) await loadStored();
   paintSync();
   if (!(await io.restoreLast())) {

@@ -4,6 +4,7 @@ import { index, autoSize } from './model.js';
 import { resolveTheme, VARIANTS, FONT_CHOICES, DEFAULT_THEME, deepMerge, setUserDefaultTheme, baseTheme, toneOf } from './theme.js';
 import { bboxOf } from './render.js';
 import { cropDialog, trimMargins, restoreOriginal } from './crop.js';
+import { storeImage } from './assets.js';
 
 const props = document.getElementById('tab-props');
 const themeTab = document.getElementById('tab-theme');
@@ -357,7 +358,7 @@ function pickImage(n) {
     const f = inp.files[0];
     if (!f) return;
     const rd = new FileReader();
-    rd.onload = () => change(() => { n.src = rd.result; });
+    rd.onload = async () => { try { const src = await storeImage(rd.result); change(() => { n.src = src; delete n.srcOriginal; }); } catch (e) { toast(e.message); } };
     rd.readAsDataURL(f);
     inp.value = '';
   };

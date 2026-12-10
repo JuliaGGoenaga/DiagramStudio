@@ -1,6 +1,7 @@
 // Persistence: local agent server (diagrams/*.json + live reload), browser storage, linked file, versions.
 import { S, on, emit, setDoc, toast } from './state.js';
 import { clean, normalize } from './model.js';
+import { externalize, hasEmbedded } from './assets.js';
 
 const LS_DOCS = 'ds.docs', LS_CUR = 'ds.current';
 const stateEl = () => document.getElementById('saveState');
@@ -201,10 +202,27 @@ export async function saveNow() {
   clearTimeout(timer);
   const ref = S.ref;
   if (!ref) return;
+  if (hasEmbedded(S.doc)) { try { await externalize(S.doc); emit('render'); } catch { /* keep them embedded */ } }
   const data = clean(S.doc);
   const str = JSON.stringify(data);
   if (str === lastSaved) return;
   try {
+    await writeRef(ref, data);
+  } catch (e) {
+    if (!/quota/i.test(e.message + e.name) || ref.type === 'local' || ref.type === 'linked') return failSave(e);
+    trimVersions();                                            // make room: old versions go first
+    try { await writeRef(ref, data); } catch (e2) { return failSave(e2); }
+  }
+  lastSaved = str;
+  setState('Guardado ' + new Date().toLocaleTimeString().slice(0, 5));
+  if (Date.now() - lastVersionAt > 90_000) { addVersion('auto'); lastVersionAt = Date.now(); }
+}
+function failSave(e) {
+  setState('⚠ No guardado');
+  toast(/quota/i.test(e.message + e.name) ? 'El navegador no tiene más espacio: descarga el JSON o usa imágenes más ligeras' : e.message, 5000);
+}
+async function writeRef(ref, data) {
+  {
     if (ref.type === 'local') await putLocal(ref.name, data);
     else if (ref.type === 'linked') await writeLinked(data);
     else if (ref.type === 'example') localStorage.setItem(exKey(ref.name), JSON.stringify({ doc: data, updated: Date.now() }));
@@ -213,12 +231,28 @@ export async function saveNow() {
       docs[ref.name] = { doc: data, updated: Date.now() };
       localStorage.setItem(LS_DOCS, JSON.stringify(docs));
     }
-    lastSaved = str;
-    setState('Guardado ' + new Date().toLocaleTimeString().slice(0, 5));
-    if (Date.now() - lastVersionAt > 90_000) { addVersion('auto'); lastVersionAt = Date.now(); }
-  } catch (e) {
-    setState('⚠ No guardado');
-    toast(e.message.includes('quota') ? 'El navegador no tiene más espacio: descarga el JSON o usa imágenes más ligeras' : e.message, 5000);
+  }
+}
+
+/** Drop saved versions of other figures (oldest copies first) to make room in localStorage. */
+function trimVersions(keep = 3) {
+  const cur = vKey();
+  for (const k of Object.keys(localStorage)) {
+    if (!k.startsWith('ds.versions.') || k === cur) continue;
+    try { const l = JSON.parse(localStorage.getItem(k) || '[]'); if (l.length > keep) localStorage.setItem(k, JSON.stringify(l.slice(0, keep))); } catch { localStorage.removeItem(k); }
+  }
+}
+
+/** Move images embedded in stored figures, example edits and saved versions out to image files. */
+export async function freeSpace() {
+  for (const k of Object.keys(localStorage)) {
+    let v;
+    try { v = JSON.parse(localStorage.getItem(k)); } catch { continue; }
+    let moved = false;
+    if (k === LS_DOCS) { for (const d of Object.values(v || {})) if (hasEmbedded(d?.doc) && await externalize(d.doc)) { d.updated = Date.now(); moved = true; } }
+    else if (k.startsWith('ds.ex.')) { if (hasEmbedded(v?.doc)) moved = await externalize(v.doc); }
+    else if (k.startsWith('ds.versions.') && Array.isArray(v)) { for (const it of v) if (hasEmbedded(it?.doc)) moved = (await externalize(it.doc)) || moved; }
+    if (moved) try { localStorage.setItem(k, JSON.stringify(v)); } catch { /* */ }
   }
 }
 on('change', () => { setState('Cambios sin guardar…'); clearTimeout(timer); timer = setTimeout(saveNow, 600); });
