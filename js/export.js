@@ -196,7 +196,7 @@ export async function pptxBlob(o = {}) {
     const c = nodeColors(theme, L.st, nd);
     if (nd.variant === 'image') {
       if (nd.src) {
-        try { slide.addImage({ data: await toDataUrl(nd.src), x: X(nd.x), y: Y(nd.y), w: IN(nd.w), h: IN(nd.h), sizing: { type: 'contain', w: IN(nd.w), h: IN(nd.h) } }); } catch { /* skip */ }
+        try { slide.addImage({ data: await toDataUrl(nd.src), x: X(nd.x), y: Y(nd.y), w: IN(nd.w), h: IN(nd.h), sizing: { type: 'contain', w: IN(nd.w), h: IN(nd.h) }, rotate: L.st.rotate ? (360 + Number(L.st.rotate)) % 360 : undefined }); } catch { /* skip */ }
       }
       if (nd.title || nd.subtitle) slide.addText(textRuns(L, c, PT, face), { x: X(nd.x), y: Y(nd.y + nd.h + 4), w: IN(nd.w), h: IN(L.blockH + 6), align: L.align, valign: 'top', margin: 0 });
       continue;
@@ -231,6 +231,7 @@ export async function pptxBlob(o = {}) {
       fontFace: face, fontSize: PT(L.f.size), bold: L.f.weight >= 600, italic: L.f.italic, color: hex(lc),
       charSpacing: L.f.tracking ? PT(L.f.tracking * L.f.size) : undefined,
       align: L.align, valign: 'top', margin: 0, lineSpacingMultiple: theme.lineHeight * 0.85, wrap: !!lb.w,
+      rotate: L.st.rotate ? (360 + Number(L.st.rotate)) % 360 : undefined,
     });
   }
 

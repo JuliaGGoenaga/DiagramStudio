@@ -68,7 +68,7 @@ Colour tokens for `style` can also be tone or meaning names: `blue`, `blueSoft`,
 - `w` sets a wrapping width; `align` left | center | right.
 
 ### style (rare, per element)
-Overrides on top of the variant: `fill`, `stroke`, `text`, `sub`, `color` (labels/edges), `fontSize`, `weight` (400–800), `uppercase`, `italic`, `tracking` (em), `radius`, `strokeWidth`, `dash` ("5 4", "2 3", "none"), `width` (edges). `lineHeight` (multiplier, nodes). Edge labels: `labelSize`, `labelWeight`, `labelItalic`, `labelUppercase`, `labelColor`. Colours may be theme tokens: ink, muted, faint, line, border, soft, dark, paper, white, accent, accentSoft, accentInk — prefer tokens over hex.
+Overrides on top of the variant: `fill`, `stroke`, `text`, `sub`, `color` (labels/edges), `fontSize`, `weight` (400–800), `uppercase`, `italic`, `tracking` (em), `radius`, `strokeWidth`, `dash` ("5 4", "2 3", "none"), `width` (edges). `lineHeight` (multiplier, nodes). `rotate` (degrees about the centre, nodes, images and labels; e.g. -90 for text reading upwards; arrows still attach to the unrotated box). Edge labels: `labelSize`, `labelWeight`, `labelItalic`, `labelUppercase`, `labelColor`. Colours may be theme tokens: ink, muted, faint, line, border, soft, dark, paper, white, accent, accentSoft, accentInk — prefer tokens over hex.
 
 ## Design rules (follow strictly)
 1. **Hierarchy by variant, colour by category.** Variant = importance (light/outline ordinary, dark heavy, accent/solid focal). Colour (`tone`) = meaning, from the meanings table (variables blue, constraints red, objectives yellow, simulation teal, accelerators orange, ML violet, solution mapping green, data grey, structure navy). Same concept → same tone in every figure.

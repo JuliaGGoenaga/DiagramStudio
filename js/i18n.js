@@ -61,7 +61,7 @@ const D = {
   'Al frente (⇧⌘])': 'To front (⇧⌘])', 'Adelante (⌘])': 'Forward (⌘])', 'Atrás (⌘[)': 'Backward (⌘[)', 'Al fondo (⇧⌘[)': 'To back (⇧⌘[)',
   'variante': 'variant', '— variante —': '— variant —', 'color por significado': 'colour by meaning', 'o tono libre': 'or any tone', 'sin color (tema)': 'no colour (theme)',
   'subtítulo': 'subtitle', 'número / letra': 'number / letter', 'estilo nº': 'number style', 'alineación': 'alignment', 'alineación título': 'title alignment',
-  'forma': 'shape', 'ancho': 'width', 'alto': 'height', 'ancho (todos)': 'width (all)', 'alto (todos)': 'height (all)', 'ancho (ajuste)': 'width (wrap)',
+  'forma': 'shape', 'ancho': 'width', 'alto': 'height', 'ancho (todos)': 'width (all)', 'alto (todos)': 'height (all)', 'ancho (ajuste)': 'width (wrap)', 'rotación (°)': 'rotation (°)',
   'tamaño': 'size', 'peso': 'weight', 'cursiva': 'italic', 'mayúsculas': 'uppercase', 'MAYÚSCULAS': 'UPPERCASE', 'interlineado': 'line height',
   'color': 'colour', 'color del texto': 'text colour', 'color del título': 'title colour', 'color subtítulo': 'subtitle colour', 'tamaño subtítulo': 'subtitle size',
   'estilo del título': 'title style', 'relleno': 'fill', 'borde': 'border', 'grosor': 'width', 'grosor borde': 'border width', 'radio': 'radius', 'trazo': 'dash',

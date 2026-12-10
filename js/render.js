@@ -104,7 +104,8 @@ function renderLabel(theme, lb) {
   const L = layoutLabel(theme, lb);
   lb._w = L.w; lb._h = L.h;
   const anchor = L.align === 'center' ? 'middle' : L.align === 'right' ? 'end' : 'start';
-  return textBlock(L.lines, L.f, L.x, lb.y, anchor, color(theme, L.st.color || 'ink'), theme.lineHeight);
+  const t = textBlock(L.lines, L.f, L.x, lb.y, anchor, color(theme, L.st.color || 'ink'), theme.lineHeight);
+  return L.st.rotate ? `<g transform="rotate(${Number(L.st.rotate)} ${r1(lb.x + L.w / 2)} ${r1(lb.y + L.h / 2)})">${t}</g>` : t;
 }
 
 export function groupLabelLayout(theme, g) {
@@ -221,12 +222,12 @@ export function renderSVG(doc, opts = {}) {
   const nodes = doc.nodes.map(n => {
     let inner = renderNode(theme, n);
     if (opts.editor && n.variant === 'point') inner = `<circle cx="${n.x + n.w / 2}" cy="${n.y + n.h / 2}" r="4" fill="${color(theme, 'faint')}"/>`;
-    if (opts.editor && (n.variant === 'text' || n.variant === 'image')) inner = `<rect x="${n.x}" y="${n.y}" width="${n.w}" height="${n.h}" fill="transparent"/>` + inner;
+    if (opts.editor && (n.variant === 'text' || n.variant === 'image')) inner = `<rect x="${n.x}" y="${n.y}" width="${n.w}" height="${n.h}" fill="transparent"${rotAttr(n)}/>` + inner;
     return wrapEl(n, 'nodes', inner);
   }).join('');
   const labels = doc.labels.map(l => {
     let inner = renderLabel(theme, l);
-    if (opts.editor) inner = `<rect x="${l.x}" y="${l.y}" width="${l._w}" height="${l._h}" fill="transparent"/>` + inner;
+    if (opts.editor) inner = `<rect x="${l.x}" y="${l.y}" width="${l._w}" height="${l._h}" fill="transparent"${rotAttr(l, l._w, l._h)}/>` + inner;
     return wrapEl(l, 'labels', inner);
   }).join('');
 
@@ -243,6 +244,13 @@ export function renderSVG(doc, opts = {}) {
   const title = doc.meta.title ? `<title>${esc(doc.meta.title)}</title>` : '';
   const overlay = opts.editor ? overlayLayer(doc, idx, opts) : '';
   return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${vb.x} ${vb.y} ${vb.w} ${vb.h}" width="${vb.w * scale}" height="${vb.h * scale}">${title}<defs>${defs(theme, markers)}</defs>${bg}<g id="groups">${groups}</g><g id="edges">${edges}</g><g id="nodes">${nodes}</g><g id="labels">${labels}</g>${overlay}</svg>`;
+}
+
+/** Rotation (degrees) of a node or label, from its own style. */
+export const rotOf = el => Number(el.style?.rotate) || 0;
+function rotAttr(el, w = el.w, h = el.h) {
+  const a = rotOf(el);
+  return a ? ` transform="rotate(${a} ${r1(el.x + w / 2)} ${r1(el.y + h / 2)})"` : '';
 }
 
 export function bboxOf(el, kind) {
@@ -272,6 +280,8 @@ function overlayLayer(doc, idx, opts) {
       continue;
     }
     const b = bboxOf(it.el, it.kind);
+    const rot = it.kind === 'groups' ? 0 : rotOf(it.el);
+    if (rot) s += `<g transform="rotate(${rot} ${r1(b.x + b.w / 2)} ${r1(b.y + b.h / 2)})">`;
     s += `<rect x="${b.x - 3}" y="${b.y - 3}" width="${b.w + 6}" height="${b.h + 6}" fill="none" stroke="#2F7CF6" stroke-width="1.2" stroke-dasharray="4 3" rx="3"/>`;
     if (sel.size === 1 && it.kind !== 'labels' && it.el.variant !== 'point') {
       const hs = [['nw', b.x, b.y], ['ne', b.x + b.w, b.y], ['sw', b.x, b.y + b.h], ['se', b.x + b.w, b.y + b.h], ['e', b.x + b.w, b.y + b.h / 2], ['s', b.x + b.w / 2, b.y + b.h], ['w', b.x, b.y + b.h / 2], ['n', b.x + b.w / 2, b.y]];
@@ -280,6 +290,23 @@ function overlayLayer(doc, idx, opts) {
     if (sel.size === 1 && it.kind === 'labels') {
       s += `<rect class="handle" data-handle="e" x="${b.x + b.w - 1}" y="${b.y + b.h / 2 - 4}" width="8" height="8" fill="#fff" stroke="#2F7CF6" stroke-width="1.2" pointer-events="all" style="cursor:e-resize"/>`;
     }
+    if (sel.size === 1 && it.kind !== 'groups' && it.el.variant !== 'point') {
+      const cx = b.x + b.w / 2, ty = b.y - 3;
+      s += `<line x1="${cx}" y1="${ty}" x2="${cx}" y2="${ty - 22}" stroke="#2F7CF6" stroke-width="1"/>`;
+      s += `<circle class="handle" data-handle="rot" cx="${cx}" cy="${ty - 26}" r="5" fill="#fff" stroke="#2F7CF6" stroke-width="1.5" pointer-events="all" style="cursor:grab"/>`;
+    }
+    if (rot) s += '</g>';
+  }
+  // several elements: one frame around all of them, with handles to scale the whole set
+  const multi = [...sel].map(id => idx.get(id)).filter(it => it && it.kind !== 'edges');
+  if (multi.length > 1) {
+    const bs = multi.map(it => bboxOf(it.el, it.kind));
+    const x0 = Math.min(...bs.map(b => b.x)), y0 = Math.min(...bs.map(b => b.y));
+    const x1 = Math.max(...bs.map(b => b.x + b.w)), y1 = Math.max(...bs.map(b => b.y + b.h));
+    const xm = (x0 + x1) / 2, ym = (y0 + y1) / 2;
+    s += `<rect x="${x0 - 8}" y="${y0 - 8}" width="${x1 - x0 + 16}" height="${y1 - y0 + 16}" fill="none" stroke="#2F7CF6" stroke-width="1" stroke-opacity=".7"/>`;
+    const hs = [['nw', x0 - 8, y0 - 8], ['ne', x1 + 8, y0 - 8], ['sw', x0 - 8, y1 + 8], ['se', x1 + 8, y1 + 8], ['e', x1 + 8, ym], ['s', xm, y1 + 8], ['w', x0 - 8, ym], ['n', xm, y0 - 8]];
+    for (const [h, x, y] of hs) s += `<rect class="handle" data-handle="m-${h}" x="${x - 4}" y="${y - 4}" width="8" height="8" fill="#2F7CF6" stroke="#fff" stroke-width="1.2" pointer-events="all" style="cursor:${h}-resize"/>`;
   }
   if (opts.marquee) {
     const m = opts.marquee;

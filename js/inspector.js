@@ -144,6 +144,7 @@ function nodePanel(els, theme) {
   out.push(h('div', { class: 'grid2' },
     field('alineación', 'select', () => n.align || '', v => all('align', v), { options: [['', 'auto'], ['left', 'izquierda'], ['center', 'centro'], ['right', 'derecha']] }),
     field('forma', 'select', () => n.shape || '', v => all('shape', v), { options: [['', 'variante'], ['rect', 'rectángulo'], ['pill', 'pastilla'], ['circle', 'círculo']] })));
+  out.push(h('div', { class: 'grid2' }, field('rotación (°)', 'number', () => styleGet(n, 'rotate'), v => styleSetter(els, 'rotate')(v ? ((Number(v) + 180) % 360 + 360) % 360 - 180 : undefined), { step: 15, placeholder: '0' })));
   if (one) {
     out.push(geometry(n));
     out.push(field('grupo', 'select', () => n.group || '', v => { if (v) n.group = v; else delete n.group; }, { options: [['', '(ninguno)'], ...S.doc.groups.map(g => [g.id, `${g.label || g.id}`])] }));
@@ -230,6 +231,7 @@ function labelPanel(els, theme) {
       field('x', 'number', () => l.x, v => { l.x = v ?? 0; }),
       field('y', 'number', () => l.y, v => { l.y = v ?? 0; }),
       field('ancho (ajuste)', 'number', () => l.w, v => { if (v) l.w = v; else delete l.w; })) : null,
+    h('div', { class: 'grid2' }, field('rotación (°)', 'number', () => styleGet(l, 'rotate'), v => styleSetter(els, 'rotate')(v ? ((Number(v) + 180) % 360 + 360) % 360 - 180 : undefined), { step: 15, placeholder: '0' })),
     els.length === 1 ? field('grupo', 'select', () => l.group || '', v => { if (v) l.group = v; else delete l.group; }, { options: [['', '(ninguno)'], ...S.doc.groups.map(g => [g.id, g.label || g.id])] }) : null,
     h('h4', {}, 'Estilo propio'),
     h('div', { class: 'grid2' },

@@ -1,6 +1,6 @@
 // Canvas interactions: select, move, resize, marquee, elbow drag, inline text edit, keyboard.
 import { S, on, emit, change, snapshot, select, toggle, undo, redo, toast } from './state.js';
-import { renderSVG, bboxOf } from './render.js';
+import { renderSVG, bboxOf, rotOf } from './render.js';
 import { index, uid, autoSize, snap, KINDS } from './model.js';
 import { resolveTheme } from './theme.js';
 
@@ -100,7 +100,9 @@ function startResize(ev, p, handle) {
 function applyResize(p) {
   const { handle, el, o, start, kind } = gesture;
   const gs = grid();
-  const dx = p.x - start.x, dy = p.y - start.y;
+  const ang = (kind === 'groups' ? 0 : rotOf(el)) * Math.PI / 180;
+  const rx = p.x - start.x, ry = p.y - start.y;
+  const dx = rx * Math.cos(ang) + ry * Math.sin(ang), dy = -rx * Math.sin(ang) + ry * Math.cos(ang);
   const min = 8;
   if (kind === 'labels') { el.w = Math.max(20, snap(o.w + dx, gs)); emit('render'); return; }
   let { x, y, w, h } = o;
@@ -114,6 +116,45 @@ function applyResize(p) {
   emit('render');
 }
 
+// ---- scale several selected elements at once ----
+function startScale(handle) {
+  const ids = movingSet();
+  if (ids.size < 2) return;
+  const idx = index(S.doc);
+  const sel = [...S.sel].map(id => idx.get(id)).filter(it => it && it.kind !== 'edges');
+  const bs = sel.map(it => bboxOf(it.el, it.kind));
+  const b = { x0: Math.min(...bs.map(q => q.x)), y0: Math.min(...bs.map(q => q.y)), x1: Math.max(...bs.map(q => q.x + q.w)), y1: Math.max(...bs.map(q => q.y + q.h)) };
+  const els = [...ids].map(id => idx.get(id)).map(({ el, kind }) => ({ el, kind, o: { x: el.x, y: el.y, w: el.w, h: el.h } }));
+  const edges = S.doc.edges.filter(e => ids.has(e.from) && ids.has(e.to)).map(e => ({ e, mid: e.mid, points: e.points && structuredClone(e.points), axis: e._midAxis }));
+  snapshot();
+  gesture = { type: 'scale', handle, b, els, edges };
+}
+
+function applyScale(p, ev) {
+  const { handle: h, b, els, edges } = gesture;
+  const W = b.x1 - b.x0 || 1, H = b.y1 - b.y0 || 1;
+  const ax = h.includes('w') ? b.x1 : h.includes('e') ? b.x0 : (b.x0 + b.x1) / 2;   // the fixed side
+  const ay = h.includes('n') ? b.y1 : h.includes('s') ? b.y0 : (b.y0 + b.y1) / 2;
+  let sx = h.includes('e') ? (p.x - b.x0) / W : h.includes('w') ? (b.x1 - p.x) / W : 1;
+  let sy = h.includes('s') ? (p.y - b.y0) / H : h.includes('n') ? (b.y1 - p.y) / H : 1;
+  if (h.length === 2 && !ev.shiftKey) sx = sy = Math.max(sx, sy);                  // corners keep the proportions
+  else if (h.length === 1 && !ev.shiftKey) { if ('ew'.includes(h)) sy = sx; else sx = sy; }
+  sx = Math.max(0.1, sx); sy = Math.max(0.1, sy);
+  const X = v => Math.round(ax + (v - ax) * sx), Y = v => Math.round(ay + (v - ay) * sy);
+  for (const { el, kind, o } of els) {
+    el.x = X(o.x); el.y = Y(o.y);
+    if (kind === 'labels') { if (o.w) el.w = Math.max(20, Math.round(o.w * sx)); continue; }
+    if (el.variant === 'point') continue;
+    if (o.w != null) el.w = Math.max(8, Math.round(o.w * sx));
+    if (o.h != null) el.h = Math.max(8, Math.round(o.h * sy));
+  }
+  for (const { e, mid, points, axis } of edges) {
+    if (mid != null) e.mid = axis === 'y' ? Y(mid) : X(mid);
+    if (points) e.points = points.map(q => [X(q[0]), Y(q[1])]);
+  }
+  emit('render');
+}
+
 canvas.addEventListener('pointerdown', ev => {
   if (ev.button !== 0) return;
   const svg = canvas.firstElementChild;
@@ -123,7 +164,13 @@ canvas.addEventListener('pointerdown', ev => {
   const handle = ev.target.closest('[data-handle]');
   if (handle) {
     const h = handle.dataset.handle;
-    if (h === 'mid') {
+    if (h === 'rot') {
+      const it = index(S.doc).get([...S.sel][0]);
+      const b = bboxOf(it.el, it.kind);
+      snapshot();
+      gesture = { type: 'rotate', el: it.el, c: { x: b.x + b.w / 2, y: b.y + b.h / 2 } };
+    } else if (h.startsWith('m-')) startScale(h.slice(2));
+    else if (h === 'mid') {
       const e = index(S.doc).get([...S.sel][0]).el;
       snapshot();
       gesture = { type: 'mid', e, axis: e._midAxis };
@@ -163,6 +210,16 @@ window.addEventListener('pointermove', ev => {
   const p = toDoc(ev);
   if (gesture.type === 'move') applyMove(p, ev);
   else if (gesture.type === 'resize') applyResize(p);
+  else if (gesture.type === 'scale') applyScale(p, ev);
+  else if (gesture.type === 'rotate') {
+    const { el, c } = gesture;
+    let a = Math.atan2(p.y - c.y, p.x - c.x) * 180 / Math.PI + 90;          // handle sits above the centre
+    a = ev.shiftKey ? Math.round(a) : Math.round(a / 15) * 15;               // 15° steps; Shift: free
+    a = ((a + 180) % 360 + 360) % 360 - 180;
+    el.style ||= {};
+    if (a) el.style.rotate = a; else { delete el.style.rotate; if (!Object.keys(el.style).length) delete el.style; }
+    emit('render');
+  }
   else if (gesture.type === 'mid') {
     gesture.e.mid = snap(gesture.axis === 'y' ? p.y : p.x, grid());
     emit('render');
