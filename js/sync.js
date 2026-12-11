@@ -47,7 +47,8 @@ async function gh(method, url, body) {
   const r = await fetch(url, { method, headers, body: body ? JSON.stringify(body) : undefined, cache: 'no-store' });
   noteQuota(r);
   if (r.status === 304 && cached[url]) return structuredClone(cached[url]);
-  if ((r.status === 403 || r.status === 429) && (r.headers.get('x-ratelimit-remaining') === '0' || r.headers.get('retry-after'))) {
+  const limitBody = (r.status === 403 || r.status === 429) ? await r.clone().text().catch(() => '') : '';
+  if ((r.status === 403 || r.status === 429) && (r.headers.get('x-ratelimit-remaining') === '0' || r.headers.get('retry-after') || /rate limit/i.test(limitBody))) {
     const until = r.headers.get('retry-after') ? Date.now() + Number(r.headers.get('retry-after')) * 1000 : (Number(r.headers.get('x-ratelimit-reset')) * 1000 || Date.now() + 15 * 60e3);
     localStorage.setItem(PAUSE, String(until));
     throw new Error(L(`Límite de GitHub alcanzado: se reintenta a las ${hhmm(until)}. Tus cambios están guardados aquí.`, `GitHub limit reached: retrying at ${hhmm(until)}. Your changes are saved here.`));
