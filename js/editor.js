@@ -20,6 +20,14 @@ export function draw() {
     const cv = S.doc.meta.canvas;
     svg.setAttribute('width', cv.w * S.zoom);
     svg.setAttribute('height', cv.h * S.zoom);
+    // the figure caption sits under the canvas, outside the figure: it is exported only when asked
+    const cap = (S.doc.meta.caption || '').trim();
+    if (cap) {
+      const d = document.createElement('div');
+      d.className = 'fig-caption'; d.textContent = cap; d.style.width = cv.w * S.zoom + 'px';
+      d.title = document.documentElement.lang === 'es' ? 'Pie de figura: no forma parte de la imagen. Se edita en Documento y solo se exporta si lo marcas.' : 'Figure caption: not part of the image. Edit it under Document; it is exported only when ticked.';
+      canvas.appendChild(d);
+    }
     document.getElementById('zoomLabel').textContent = Math.round(S.zoom * 100) + '%';
   });
 }

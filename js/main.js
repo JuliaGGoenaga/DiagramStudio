@@ -86,6 +86,7 @@ function exportDialog(folderArg) {
       <div class="field"><span>Recorte</span><div class="seg">${radio('crop', 'content', 'Al contenido')}${radio('crop', 'canvas', 'Lienzo completo')}</div></div>
       <label class="field"><span>Margen (px)</span><input type="number" name="margin" value="${o.margin}"></label>
     </div>
+    <label class="check"><input type="checkbox" name="caption"> Incluir el pie de figura debajo</label>
     <p class="note small">SVG: texto real, editable en Illustrator/Inkscape/Figma. PowerPoint: cajas, textos y flechas como formas nativas editables (la fuente se sustituye por la indicada en el tema).</p>
     <div class="err" id="expErr"></div>
     <div class="actions"><button value="cancel">Cerrar</button><button id="expCopy">Copiar PNG</button><button class="primary" id="expGo">Descargar</button></div>`, f => {
@@ -93,13 +94,14 @@ function exportDialog(folderArg) {
       const fd = new FormData(f);
       const v = { format: fd.get('format'), bg: fd.get('bg'), scale: Number(fd.get('scale')), crop: fd.get('crop'), margin: Number(fd.get('margin') || 0), scope: fd.get('scope') || 'figure' };
       localStorage.setItem('ds.export', JSON.stringify(v));
+      v.caption = fd.get('caption') === 'on';   // never remembered: off by default each time
       return v;
     };
     const err = f.querySelector('#expErr');
     f.querySelector('#expGo').addEventListener('click', async ev => {
       ev.preventDefault(); err.textContent = '';
       const v = read();
-      const opts = { background: v.bg, scale: v.scale, crop: v.crop, margin: v.margin };
+      const opts = { background: v.bg, scale: v.scale, crop: v.crop, margin: v.margin, caption: v.caption };
       try {
         if (v.scope === 'folder') {
           const docs = await folderDocs(folder);
@@ -128,7 +130,7 @@ function exportDialog(folderArg) {
     f.querySelector('#expCopy').addEventListener('click', async ev => {
       ev.preventDefault(); err.textContent = '';
       const v = read();
-      try { await copyPng({ background: v.bg, scale: v.scale, crop: v.crop, margin: v.margin }); toast('PNG copiado: pégalo en Word o PowerPoint'); }
+      try { await copyPng({ background: v.bg, scale: v.scale, crop: v.crop, margin: v.margin, caption: v.caption }); toast('PNG copiado: pégalo en Word o PowerPoint'); }
       catch (e) { err.textContent = 'No se pudo copiar: ' + e.message; }
     });
   });

@@ -19,8 +19,21 @@ export function download(blob, name) {
   setTimeout(() => URL.revokeObjectURL(a.href), 4000);
 }
 
+// The figure caption (meta.caption) is not part of the figure: it is added under it only when asked (o.caption).
+function withCaption(doc, o) {
+  const text = String(doc.meta.caption || '').trim();
+  if (!o.caption || !text) return doc;
+  renderSVG(doc, {});   // sizes labels and edge paths so the content box is right
+  const cv = doc.meta.canvas, canvas = o.crop === 'canvas';
+  const b = canvas ? { x: 24, y: 0, w: cv.w - 48, h: cv.h } : contentBox(doc);
+  const lb = { id: '_figcaption', variant: 'caption', text, x: Math.round(b.x), y: Math.round(b.y + b.h + 20), w: Math.max(120, Math.round(b.w)), style: { fontSize: 14 } };
+  doc.labels.push(lb);
+  if (canvas) cv.h = Math.ceil(lb.y + layoutLabel(resolveTheme(doc), lb).h + 20);
+  return doc;
+}
+
 export function svgString(o = {}) {
-  const doc = structuredClone(clean(o.doc || S.doc));
+  const doc = withCaption(structuredClone(clean(o.doc || S.doc)), o);
   return '<?xml version="1.0" encoding="UTF-8"?>\n' + renderSVG(doc, { crop: o.crop || 'content', margin: o.margin ?? 16, background: o.background || 'none' });
 }
 
@@ -111,7 +124,7 @@ async function toDataUrl(src) {
 
 export async function pptxBlob(o = {}) {
   if (!window.PptxGenJS) throw new Error('No se cargó la librería PptxGenJS');
-  const doc = structuredClone(clean(o.doc || S.doc));
+  const doc = withCaption(structuredClone(clean(o.doc || S.doc)), o);
   const theme = resolveTheme(doc);
   renderSVG(doc, {}); // computes edge paths and label sizes
   const idx = index(doc);

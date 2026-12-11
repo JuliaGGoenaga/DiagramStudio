@@ -10,7 +10,7 @@ const D = {
   'Pegar JSON': 'Paste JSON', 'Pegar el JSON que te devuelve el LLM': 'Paste the JSON returned by the AI',
   'Enlazar archivo': 'Link file', 'Enlazar un archivo .json del disco: se recarga si otro programa lo cambia (Chrome/Edge)': 'Link a .json file on disk: it reloads when another program changes it (Chrome/Edge)',
   'Versiones': 'Versions', 'Versiones guardadas': 'Saved versions', 'Deshacer (⌘Z)': 'Undo (⌘Z)', 'Rehacer (⇧⌘Z)': 'Redo (⇧⌘Z)',
-  'Exportar': 'Export', 'Cómo funciona la app': 'How the app works', 'Título del diagrama': 'Diagram title',
+  'Exportar': 'Export', 'Incluir el pie de figura debajo': 'Include the figure caption underneath', 'Cómo funciona la app': 'How the app works', 'Título del diagrama': 'Diagram title',
   'Mostrar/ocultar panel izquierdo': 'Show/hide left panel', 'Mostrar/ocultar panel derecho': 'Show/hide right panel',
   'Local · agente conectado': 'Local · agent connected', 'Navegador': 'Browser',
   'Cambios sin guardar…': 'Unsaved changes…', '⚠ No guardado': '⚠ Not saved', '⚠ Servidor desconectado': '⚠ Server disconnected',
