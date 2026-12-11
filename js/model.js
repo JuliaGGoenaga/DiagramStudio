@@ -17,8 +17,9 @@ export function emptyDoc(title = 'Nuevo diagrama') {
 // Pull a JSON object out of an LLM answer (```json fences, prose around it...).
 export function extractJson(text) {
   const t = String(text || '').trim();
-  const fence = t.match(/```(?:json)?\s*([\s\S]*?)```/i);
-  let body = fence ? fence[1] : t;
+  // one ```json block, or several (a long answer split in parts): join them in order
+  const fences = [...t.matchAll(/```(?:json)?\s*([\s\S]*?)```/gi)].map(m => m[1]);
+  let body = fences.length ? fences.join('\n') : t;
   const a = body.indexOf('{'), b = body.lastIndexOf('}');
   if (a < 0 || b < a) throw new Error('No encuentro ningún objeto JSON en el texto pegado.');
   body = body.slice(a, b + 1);

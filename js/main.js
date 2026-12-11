@@ -7,7 +7,7 @@ import * as io from './io.js';
 import { svgString, svgStringInline, pngBlob, pptxBlob, copyPng, download, fileBase, zipBlob } from './export.js';
 import { resolveTheme, styleOf } from './theme.js';
 import { nodeColors } from './render.js';
-import { buildPrompt } from './prompt.js';
+import { buildPrompt, keepImages } from './prompt.js';
 import { icon } from './icons.js';
 import * as sync from './sync.js';
 import { loadStored, storeImage } from './assets.js';
@@ -40,6 +40,7 @@ function pasteDialog() {
         if (f.querySelector('#pasteNew').checked || !S.ref) await io.createNew(raw, raw.meta?.title || 'diagrama');
         else {
           io.addVersion('antes de pegar');
+          keepImages(raw, S.doc);                 // the prompt left the pictures out: keep them where they were
           io.loadInto(raw, S.ref, { keepHistory: true });
           emit('change');
         }
