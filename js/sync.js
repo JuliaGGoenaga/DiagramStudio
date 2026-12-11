@@ -164,6 +164,14 @@ async function doSync({ uploadHere } = {}) {
   setStatus('busy', 'Sincronizando…');
   try {
     const gist = await gh('GET', `${API}/${cfg().id}`);
+    const listCut = !!gist.truncated || Object.keys(gist.files).length >= 300;
+    if (listCut) {
+      // past 300 files GitHub leaves some out of the list: fetch the app's own files by name
+      for (const name of [INDEX, SEL, INSTR]) if (!gist.files[name]) {
+        try { const r = await fetch(`https://gist.githubusercontent.com/${gist.owner?.login}/${cfg().id}/raw/${name}`, { cache: 'no-store' }); if (r.ok) gist.files[name] = { filename: name, truncated: false, content: await r.text() }; } catch { /* */ }
+      }
+      if (!gist.files[INDEX]) throw new Error(L('No se pudo leer el índice del Gist (más de 300 archivos). No se ha cambiado nada.', 'Could not read the Gist index (more than 300 files). Nothing was changed.'));
+    }
     const f = gist.files[INDEX];
     const remote = { ...emptyIndex(), ...(f ? JSON.parse(await fileText(f) || '{}') : {}) };
     const here = await readHere();
@@ -174,11 +182,16 @@ async function doSync({ uploadHere } = {}) {
     // figures in the Gist: one file each (format 2), or inside the index (format 1, older versions)
     const rFigs = {}, rFile = {}, external = [], badFiles = [];
     const tombs = { ...remote.deleted }, dirTombs = { ...remote.deletedFolders };
-    const indexed = new Set();
+    const indexed = new Set(), unread = new Set();
     for (const [p, v] of Object.entries(remote.figures)) {
       if (v.doc) { rFigs[p] = { doc: v.doc, updated: v.updated }; continue; }
       indexed.add(v.file);
-      const gf = gist.files[v.file];
+      let gf = gist.files[v.file];
+      if (!gf && listCut) {
+        // GitHub lists only the first 300 files of a Gist: read the others one by one, never take them as deleted
+        try { const r = await fetch(`https://gist.githubusercontent.com/${gist.owner?.login}/${cfg().id}/raw/${encodeURIComponent(v.file)}`, { cache: 'no-store' }); if (r.ok) gf = gist.files[v.file] = { filename: v.file, truncated: false, content: await r.text() }; } catch { /* */ }
+        if (!gf) { unread.add(p); continue; }
+      }
       if (!gf) { tombs[p] = Math.max(tombs[p] || 0, gistAt); continue; }   // file removed in the Gist
       const text = await fileText(gf);
       rFile[p] = { file: v.file, text };
@@ -213,6 +226,7 @@ async function doSync({ uploadHere } = {}) {
     const merged = {}, toWrite = [], toDrop = [];
     for (const p of new Set([...Object.keys(here.figures), ...Object.keys(remote.figures)])) {
       const L = here.figures[p], R = remote.figures[p];
+      if (unread.has(p)) { if (L) merged[p] = L; continue; }
       const same = L && R && JSON.stringify(L.doc) === JSON.stringify(R.doc);
       const pick = !R ? L : !L ? R : same ? { doc: L.doc, updated: Math.max(L.updated, R.updated) } : (L.updated >= R.updated ? L : R);
       if (tombs[p] && tombs[p] >= pick.updated) { if (L) toDrop.push(p); continue; }
@@ -277,8 +291,9 @@ async function doSync({ uploadHere } = {}) {
 
     // the Gist: only the files that differ
     const files = {}, figuresOut = {};
+    for (const p of unread) if (rawFigures[p]) figuresOut[p] = rawFigures[p];   // not read this time: left exactly as it is
     for (const p of Object.keys(merged).sort((a, b) => a.localeCompare(b))) {
-      if (!merged[p].doc) continue;
+      if (!merged[p].doc || unread.has(p)) continue;
       const text = compactJson(merged[p].doc) + '\n', file = figFile(p);
       figuresOut[p] = { file, updated: merged[p].updated, hash: await canon(JSON.parse(text)) };
       if (rFile[p]?.text !== text || rFile[p].file !== file) files[file] = { content: text };
@@ -298,6 +313,8 @@ async function doSync({ uploadHere } = {}) {
     if (Object.keys(files).length) await gh('PATCH', `${API}/${cfg().id}`, { files });
     lastSel = sel;
     if (external.length) toast(L(`${external.length} figura(s) cambiada(s) fuera de la app (Gist)`, `${external.length} figure(s) changed outside the app (Gist)`), 3500);
+    const nFiles = Object.keys(gist.files).length;
+    if (listCut || nFiles >= 280) toast(L(`Tu Gist tiene ${listCut ? '300 o más' : nFiles} archivos (GitHub solo lista 300): borra o junta figuras antiguas. No se pierde nada.`, `Your Gist has ${listCut ? '300 or more' : nFiles} files (GitHub only lists 300): delete or merge old figures. Nothing is lost.`), 8000);
     if (badFiles.length) toast(L(`JSON no válido en el Gist: ${badFiles.join(', ')} (se mantiene la versión de aquí)`, `Invalid JSON in the Gist: ${badFiles.join(', ')} (keeping the version here)`), 6000);
 
     localStorage.setItem(K.known, JSON.stringify(Object.keys(merged)));
