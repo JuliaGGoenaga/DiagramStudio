@@ -360,16 +360,22 @@ Each figure is one JSON file. Folders are joined with "__" in the file name
 Before creating or editing a figure, read the schema and design rules:
 https://raw.githubusercontent.com/JuliaGGoenaga/DiagramStudio/main/PROMPT.md
 
+Typical jobs here (often over several figures at once):
+- Give figures a common style: copy the same "theme" object (fonts, colours, sizes) into each one,
+  and harmonise variants, tones and sizes; keep the layout, ids and texts.
+- Redraw a figure from an image or description the user gives you, as a new .json file.
+- Merge several figures into one new file: re-id elements to avoid clashes, place each part in
+  its own area or group, and do not delete the originals unless asked.
+
 How to work here:
-1. ${SEL} says which figure the user has open ("file"), what is selected ("selected" ids) and
-   what they ask for ("request"). "This", "the selection" or "my request" refer to that file.
-2. Edit a figure by rewriting its whole file (update_gist with the same filename). Keep ids, positions
-   and texts you were not asked to change. Valid JSON only, no comments.
-3. To create a figure, add a new .json file (use "__" for a folder).
-4. Nodes with variant "image" are pictures: never change their "src". You may move or resize them.
-5. Do not edit ${INDEX} (the app's index) nor this file.
-6. The app picks changes up within about 30 seconds while it is open (or when its tab gets focus);
-   the user can undo with Cmd/Ctrl+Z.
+1. Edit a figure by rewriting its whole file (update_gist with the same filename). Keep ids, positions
+   and texts you were not asked to change. Valid JSON only, no comments. Several files can go in one update.
+2. To create a figure, add a new .json file (use "__" for a folder).
+3. Nodes with variant "image" are pictures: never change their "src". You may move or resize them,
+   and copy them (same "src") into merged figures.
+4. Do not edit ${INDEX} (the app's index) nor this file.
+5. ${SEL} (optional) tells which figure the user had open and what was selected, if they refer to "this".
+6. The app picks changes up when the user comes back to its tab; the user can undo with Cmd/Ctrl+Z.
 `;
 
 function prune(t, now) { return Object.fromEntries(Object.entries(t).filter(([, v]) => now - v < 180 * 864e5)); }
@@ -387,18 +393,11 @@ on('doc', () => {
   if (!configured() || first) return;
   clearTimeout(timer); timer = setTimeout(syncNow, 1500);
 });
-// leaving the tab (e.g. to ask your AI): upload changes and what is selected;
+// leaving the tab (e.g. to ask your AI): upload changes (the selection rides along when something is uploaded);
 // coming back: fetch what the AI changed (an unchanged Gist costs no GitHub calls)
 document.addEventListener('visibilitychange', () => {
   if (!configured()) return;
-  if (document.visibilityState === 'hidden') { if (status.state === 'pending' || selectionText() !== lastSel) { clearTimeout(timer); syncNow({ sendSelection: true }); } }
+  if (document.visibilityState === 'hidden') { if (status.state === 'pending') { clearTimeout(timer); syncNow(); } }
   else if (Date.now() - lastSync() > 15_000) syncNow();
 });
 
-// after "Send to the Gist" an agent will edit it: look every 20 s for 10 minutes (unchanged reads are free)
-let watchT = 0;
-export function watchForAgent(ms = 10 * 60e3) {
-  clearInterval(watchT);
-  const end = Date.now() + ms;
-  watchT = setInterval(() => { if (Date.now() > end || !configured()) return clearInterval(watchT); if (document.visibilityState === 'visible') syncNow(); }, 20_000);
-}
