@@ -60,24 +60,28 @@ const emptyIndex = () => ({ app: 'Diagram Studio', format: 2, assetsGist: '', sa
 const cache = new Map(); // local mode: name -> { mtime, doc }
 async function readHere() {
   await io.saveNow();
-  const figures = {};
+  const figures = {}, broken = new Set();   // broken: empty or unreadable here, so the Gist's copy is brought back
   const tree = await io.listTree();
+  const ok = d => d && typeof d === 'object' && Array.isArray(d.nodes);
   if (S.mode === 'local') {
     for (const f of tree.files) {
       const c = cache.get(f.name);
       if (c && c.mtime === f.mtime) { figures[f.name] = { doc: c.doc, updated: Math.round(f.mtime) }; continue; }
       const r = await fetch('api/diagrams/' + encodeURIComponent(f.name), { cache: 'no-store' });
       if (!r.ok) continue;
-      const doc = await r.json();
+      let doc = null;
+      try { doc = JSON.parse(await r.text()); } catch { /* */ }
+      if (!ok(doc)) { broken.add(f.name); continue; }
       cache.set(f.name, { mtime: f.mtime, doc });
       figures[f.name] = { doc, updated: Math.round(f.mtime) };
     }
   } else {
-    for (const [k, v] of Object.entries(lj('ds.docs', {}))) figures[k] = { doc: v.doc, updated: v.updated || 0 };
+    for (const [k, v] of Object.entries(lj('ds.docs', {}))) { if (ok(v?.doc)) figures[k] = { doc: v.doc, updated: v.updated || 0 }; else broken.add(k); }
   }
-  return { figures, folders: tree.folders };
+  return { figures, folders: tree.folders, broken };
 }
 async function writeFigure(name, doc, updated) {
+  if (!doc || typeof doc !== 'object') return;
   if (S.mode === 'local') {
     const txt = JSON.stringify(doc, null, 2);
     const r = await fetch('api/diagrams/' + encodeURIComponent(name), { method: 'PUT', headers: { 'content-type': 'application/json' }, body: txt });
@@ -174,7 +178,7 @@ async function doSync({ uploadHere } = {}) {
     if (first && uploadHere === false) { here.figures = {}; here.folders = []; }
 
     // tombstones: what was here at the last sync and is gone now was deleted or moved here
-    for (const p of lj(K.known, [])) if (!here.figures[p]) tombs[p] = Math.max(tombs[p] || 0, now);
+    for (const p of lj(K.known, [])) if (!here.figures[p] && !here.broken.has(p)) tombs[p] = Math.max(tombs[p] || 0, now);
     for (const d of lj(K.knownDirs, [])) if (!here.folders.includes(d)) dirTombs[d] = Math.max(dirTombs[d] || 0, now);
 
     // newest wins, figure by figure
@@ -242,6 +246,7 @@ async function doSync({ uploadHere } = {}) {
     // the Gist: only the files that differ
     const files = {}, figuresOut = {};
     for (const p of Object.keys(merged).sort((a, b) => a.localeCompare(b))) {
+      if (!merged[p].doc) continue;
       const text = compactJson(merged[p].doc) + '\n', file = figFile(p);
       figuresOut[p] = { file, updated: merged[p].updated, hash: await canon(JSON.parse(text)) };
       if (rFile[p]?.text !== text || rFile[p].file !== file) files[file] = { content: text };

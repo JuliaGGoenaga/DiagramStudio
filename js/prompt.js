@@ -13,7 +13,7 @@ async function loadKit() {
 export function compactJson(doc) {
   const d = clean(doc);
   const lines = ['{'];
-  const keys = Object.keys(d);
+  const keys = Object.keys(d).filter(k => d[k] !== undefined);   // an empty field would print as "undefined" (not JSON)
   keys.forEach((k, i) => {
     const v = d[k];
     const comma = i < keys.length - 1 ? ',' : '';
