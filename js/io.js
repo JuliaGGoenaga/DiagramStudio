@@ -107,6 +107,9 @@ export function loadInto(raw, ref, opts = {}) {
   return warnings;
 }
 
+/** The open figure differs from what is stored (e.g. a pasted AI answer): the next save must write it. */
+export function markDirty() { lastSaved = ''; }
+
 const refKey = r => r ? `${r.type}:${r.name}` : '';
 const gone = new Set();                                        // figures deleted while open: never write them back
 /** The open figure no longer exists (deleted here or by the sync): drop its pending save. */

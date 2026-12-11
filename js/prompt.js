@@ -63,7 +63,7 @@ export async function buildPrompt({ request, includeDoc = true, onlySelection = 
     const empty = !S.doc.nodes.length && !S.doc.groups.length && !S.doc.labels.length;
     const imgs = S.doc.nodes.filter(isImg);
     if (!empty) parts.push('', '# CURRENT DIAGRAM', '', '```json', compactJson(withoutImages(S.doc)), '```');
-    if (imgs.length) parts.push('', `Nodes with variant "image" (${imgs.map(n => n.id).join(', ')}) are pictures the user places by hand; their file is left out here on purpose. Keep their ids. You may move or resize them (keep their proportions) and connect arrows to them; never put other elements on top of them. Do not add new image nodes.`);
+    if (imgs.length) parts.push('', `Nodes with variant "image" (${imgs.map(n => n.id).join(', ')}) are pictures the user places by hand; their file is left out here on purpose. Keep their ids. You may move or resize them (keep their proportions) and connect arrows to them. Elements that already sit on top of a picture are there on purpose: keep them (if you move the picture, move them with it). Don't cover pictures with new elements unless asked. Do not add new image nodes.`);
   }
   parts.push('', '# HOW TO ANSWER',
     '- Write the COMPLETE diagram JSON directly in your chat reply, inside ONE ```json code block, so it can be copied and pasted.',

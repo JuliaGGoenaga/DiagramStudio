@@ -42,6 +42,7 @@ function pasteDialog() {
           io.addVersion('antes de pegar');
           keepImages(raw, S.doc);                 // the prompt left the pictures out: keep them where they were
           io.loadInto(raw, S.ref, { keepHistory: true });
+          io.markDirty();                          // loadInto takes it as already saved: it is not
           emit('change');
         }
         dlg.close();
