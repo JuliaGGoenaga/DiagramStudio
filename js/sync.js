@@ -1,14 +1,21 @@
 // Sync every figure, folder and image with a secret GitHub Gist (same idea as the Planner app):
-// the token and the Gist id stay in this browser; the Gist holds one index file with all the
-// figures, and a second secret Gist with one text file per image (named by its hash). Works in local mode (diagrams/ + assets/ on disk) and
+// the token and the Gist id stay in this browser. The Gist holds one JSON file per figure
+// (folders joined with "__"), an index (diagram-studio.json), the current selection (_selection.json)
+// and instructions for AI agents (_instructions.md), so an agent with GitHub's MCP (gists tools) can
+// edit figures directly; a second secret Gist keeps one text file per image (named by its hash). Works in local mode (diagrams/ + assets/ on disk) and
 // in the browser (localStorage + IndexedDB). Newest version of each figure wins; deletions
 // and moves travel as tombstones.
 import { S, on, emit, toast } from './state.js';
 import * as io from './io.js';
 import { isFileSrc, putStored, hasStored, srcFor } from './assets.js';
+import { extractJson } from './model.js';
+import { compactJson } from './prompt.js';
 
 const K = { token: 'ds.gist.token', id: 'ds.gist.id', at: 'ds.gist.at', known: 'ds.gist.known', knownDirs: 'ds.gist.knownDirs' };
-const INDEX = 'diagram-studio.json';
+const INDEX = 'diagram-studio.json', SEL = '_selection.json', INSTR = '_instructions.md';
+const RESERVED = new Set([INDEX, SEL]);
+const figFile = p => p.split('/').join('__');                 // "Chapter 2/fig.json" -> "Chapter 2__fig.json"
+const pathOf = f => f.split('__').join('/');
 const API = 'https://api.github.com/gists';
 const ls = k => localStorage.getItem(k);
 const lj = (k, d) => { try { return JSON.parse(ls(k)) ?? d; } catch { return d; } };
@@ -47,7 +54,7 @@ export async function connect(token, id) {
 }
 export function disconnect() { for (const k of Object.values(K)) localStorage.removeItem(k); setStatus('off'); }
 
-const emptyIndex = () => ({ app: 'Diagram Studio', format: 1, assetsGist: '', savedAt: 0, folders: [], figures: {}, deleted: {}, deletedFolders: {}, assets: {} });
+const emptyIndex = () => ({ app: 'Diagram Studio', format: 2, assetsGist: '', savedAt: 0, folders: [], figures: {}, deleted: {}, deletedFolders: {}, assets: {} });
 
 // ---------- this device ----------
 const cache = new Map(); // local mode: name -> { mtime, doc }
@@ -130,6 +137,34 @@ async function doSync({ uploadHere } = {}) {
     const here = await readHere();
     const first = !lastSync();
     const now = Date.now();
+    const gistAt = Date.parse(gist.updated_at) || now;
+
+    // figures in the Gist: one file each (format 2), or inside the index (format 1, older versions)
+    const rFigs = {}, rFile = {}, external = [], badFiles = [];
+    const tombs = { ...remote.deleted }, dirTombs = { ...remote.deletedFolders };
+    const indexed = new Set();
+    for (const [p, v] of Object.entries(remote.figures)) {
+      if (v.doc) { rFigs[p] = { doc: v.doc, updated: v.updated }; continue; }
+      indexed.add(v.file);
+      const gf = gist.files[v.file];
+      if (!gf) { tombs[p] = Math.max(tombs[p] || 0, gistAt); continue; }   // file removed in the Gist
+      const text = await fileText(gf);
+      rFile[p] = { file: v.file, text };
+      let doc;
+      try { doc = extractJson(text); } catch { badFiles.push(v.file); continue; }
+      if (await canon(doc) === v.hash) rFigs[p] = { doc, updated: v.updated };
+      else { rFigs[p] = { doc, updated: Math.max(v.updated + 1, gistAt) }; external.push(p); }   // edited outside the app
+    }
+    for (const [name, gf] of Object.entries(gist.files)) {   // new figure files written by an agent
+      if (!name.endsWith('.json') || RESERVED.has(name) || indexed.has(name)) continue;
+      const p = pathOf(name);
+      if (rFigs[p]) continue;
+      const text = await fileText(gf);
+      rFile[p] = { file: name, text };
+      try { rFigs[p] = { doc: extractJson(text), updated: gistAt }; external.push(p); delete tombs[p]; } catch { badFiles.push(name); }
+    }
+    const rawFigures = remote.format === 2 ? remote.figures : {};
+    remote.figures = rFigs;
 
     // first time on a device that already has figures while the Gist has some too: ask what to do
     if (first && uploadHere === undefined && Object.keys(remote.figures).length && Object.keys(here.figures).length) {
@@ -139,7 +174,6 @@ async function doSync({ uploadHere } = {}) {
     if (first && uploadHere === false) { here.figures = {}; here.folders = []; }
 
     // tombstones: what was here at the last sync and is gone now was deleted or moved here
-    const tombs = { ...remote.deleted }, dirTombs = { ...remote.deletedFolders };
     for (const p of lj(K.known, [])) if (!here.figures[p]) tombs[p] = Math.max(tombs[p] || 0, now);
     for (const d of lj(K.knownDirs, [])) if (!here.folders.includes(d)) dirTombs[d] = Math.max(dirTombs[d] || 0, now);
 
@@ -205,15 +239,27 @@ async function doSync({ uploadHere } = {}) {
     for (const p of toDrop) { try { await io.removeItem(p); } catch { /* */ } }
     for (const d of here.folders) if (!folders.includes(d)) { try { await io.removeItem(d); } catch { /* not empty: keep it */ } }
 
-    // the Gist (only when something differs)
-    const figuresOut = Object.fromEntries(Object.entries(merged).sort(([a], [b]) => a.localeCompare(b)));
-    const next = { app: 'Diagram Studio', format: 1, assetsGist: imgGist, folders, figures: figuresOut, deleted: prune(tombs, now), deletedFolders: prune(dirTombs, now), assets };
-    const E = emptyIndex();
-    const unchanged = ['assetsGist', 'folders', 'figures', 'deleted', 'deletedFolders', 'assets'].every(k => JSON.stringify(next[k]) === JSON.stringify(remote[k] ?? E[k]));
-    if (!unchanged || !f) {
-      const files = { [INDEX]: { content: JSON.stringify({ ...next, savedAt: now }) } };
-      await gh('PATCH', `${API}/${cfg().id}`, { files });
+    // the Gist: only the files that differ
+    const files = {}, figuresOut = {};
+    for (const p of Object.keys(merged).sort((a, b) => a.localeCompare(b))) {
+      const text = compactJson(merged[p].doc) + '\n', file = figFile(p);
+      figuresOut[p] = { file, updated: merged[p].updated, hash: await canon(JSON.parse(text)) };
+      if (rFile[p]?.text !== text || rFile[p].file !== file) files[file] = { content: text };
+      if (rFile[p] && rFile[p].file !== file) files[rFile[p].file] = null;
     }
+    for (const [p, r] of Object.entries(rFile)) if (!merged[p] && gist.files[r.file]) files[r.file] = null;
+    const sel = selectionText();
+    if (sel && sel !== (gist.files[SEL] ? stripAt(await fileText(gist.files[SEL])) : '')) files[SEL] = { content: withAt(sel) };
+    if (!gist.files[INSTR] || await fileText(gist.files[INSTR]) !== INSTRUCTIONS) files[INSTR] = { content: INSTRUCTIONS };
+    const next = { app: 'Diagram Studio', format: 2, assetsGist: imgGist, folders, figures: figuresOut, deleted: prune(tombs, now), deletedFolders: prune(dirTombs, now), assets };
+    const E = emptyIndex();
+    const sameIndex = remote.format === 2 && ['assetsGist', 'folders', 'deleted', 'deletedFolders', 'assets'].every(k => JSON.stringify(next[k]) === JSON.stringify(remote[k] ?? E[k]))
+      && JSON.stringify(figuresOut) === JSON.stringify(Object.fromEntries(Object.entries(rawFigures).sort(([a], [b]) => a.localeCompare(b))));
+    if (!sameIndex || !f) files[INDEX] = { content: JSON.stringify({ ...next, savedAt: now }, null, 1) };
+    if (Object.keys(files).length) await gh('PATCH', `${API}/${cfg().id}`, { files });
+    lastSel = sel;
+    if (external.length) toast(L(`${external.length} figura(s) cambiada(s) fuera de la app (Gist)`, `${external.length} figure(s) changed outside the app (Gist)`), 3500);
+    if (badFiles.length) toast(L(`JSON no válido en el Gist: ${badFiles.join(', ')} (se mantiene la versión de aquí)`, `Invalid JSON in the Gist: ${badFiles.join(', ')} (keeping the version here)`), 6000);
 
     localStorage.setItem(K.known, JSON.stringify(Object.keys(merged)));
     localStorage.setItem(K.knownDirs, JSON.stringify(folders));
@@ -236,6 +282,40 @@ async function doSync({ uploadHere } = {}) {
     return false;
   }
 }
+async function canon(doc) { return (await sha(JSON.stringify(doc))).slice(0, 16); }
+const L = (es, en) => (document.documentElement.lang === 'es' ? es : en);
+
+// ---------- what the user has selected, for an agent working on the Gist ----------
+let lastSel = '';
+export const request = { text: '' };
+function selectionText() {
+  if (!S.ref || (S.ref.type !== 'local' && S.ref.type !== 'browser')) return '';
+  return JSON.stringify({ figure: S.ref.name, file: figFile(S.ref.name), selected: [...S.sel], request: request.text || '' }, null, 1);
+}
+const withAt = t => t.replace(/\n}$/, `,\n "at": "${new Date().toISOString()}"\n}`);
+const stripAt = t => t.replace(/,\n "at": "[^"]*"\n}$/, '\n}');
+
+const INSTRUCTIONS = `# Diagram Studio · instructions for AI agents
+
+This Gist is synced with the Diagram Studio app (https://juliaggoenaga.github.io/DiagramStudio/).
+Each figure is one JSON file. Folders are joined with "__" in the file name
+("Chapter 2__fig_workflow.json" is the figure fig_workflow.json in the folder "Chapter 2").
+
+Before creating or editing a figure, read the schema and design rules:
+https://raw.githubusercontent.com/JuliaGGoenaga/DiagramStudio/main/PROMPT.md
+
+How to work here:
+1. ${SEL} says which figure the user has open ("file"), what is selected ("selected" ids) and
+   what they ask for ("request"). "This", "the selection" or "my request" refer to that file.
+2. Edit a figure by rewriting its whole file (update_gist with the same filename). Keep ids, positions
+   and texts you were not asked to change. Valid JSON only, no comments.
+3. To create a figure, add a new .json file (use "__" for a folder).
+4. Nodes with variant "image" are pictures: never change their "src". You may move or resize them.
+5. Do not edit ${INDEX} (the app's index) nor this file.
+6. The app picks changes up within about 30 seconds while it is open (or when its tab gets focus);
+   the user can undo with Cmd/Ctrl+Z.
+`;
+
 function prune(t, now) { return Object.fromEntries(Object.entries(t).filter(([, v]) => now - v < 180 * 864e5)); }
 
 // ---------- automatic sync ----------
@@ -248,4 +328,6 @@ document.addEventListener('visibilitychange', () => {
   if (document.visibilityState === 'hidden') { clearTimeout(timer); syncNow(); }
   else if (Date.now() - lastSync() > 20_000) syncNow();
 });
-setInterval(() => { if (configured() && document.visibilityState === 'visible' && Date.now() - lastSync() > 120_000) syncNow(); }, 30_000);
+setInterval(() => { if (configured() && document.visibilityState === 'visible' && Date.now() - lastSync() > 30_000) syncNow(); }, 10_000);
+// the selection travels too (debounced), so an agent on the Gist knows what "this" is
+on('select', () => { if (configured() && !running) { const t = selectionText(); if (t !== lastSel) { clearTimeout(timer); timer = setTimeout(syncNow, 5000); } } });

@@ -97,6 +97,18 @@
         <div class="step"><span class="sn">4</span><div class="sb"><b>Copia toda su respuesta y pégala aquí</b>. Se aplica como versión nueva (⌘Z la deshace).
           <div class="row"><button data-cmd="paste">Pegar respuesta</button></div></div></div>
       </details>
+      <details class="tcard" id="llmGist">
+        <summary>C · Con Claude, ChatGPT o Copilot conectados a tu Gist</summary>
+        <p class="note small">Sin correr nada en local: la IA edita las figuras directamente en tu Gist (con el MCP de GitHub) y la app las recoge sola en unos 30 segundos.</p>
+        <div class="step"><span class="sn">1</span><div class="sb"><b>Conecta la app a tu Gist</b> con el botón <b>Gist</b> de arriba. Cada figura queda como un archivo <code>.json</code> del Gist.</div></div>
+        <div class="step"><span class="sn">2</span><div class="sb"><b>Añade a tu IA el MCP de GitHub</b> (una vez) con esta dirección, que solo da acceso a los Gists:
+          <code class="copyable">https://api.githubcopilot.com/mcp/x/gists</code>
+          <span class="note small">VS Code + Copilot: inicia sesión con GitHub. Claude Code u otros: un token de GitHub con permiso «gist».</span></div></div>
+        <div class="step"><span class="sn">3</span><div class="sb"><b>Selecciona y escribe lo que quieres</b> (se guarda en el Gist como <code>_selection.json</code>)
+          <textarea id="gistRequest" rows="3" placeholder="Ej.: pon las cajas seleccionadas en una fila"></textarea>
+          <div class="row"><button class="primary" id="gistSend">Enviar al Gist y copiar mensaje</button></div>
+          <span class="note small">Pega el mensaje en tu IA. Los cambios llegan solos; ⌘Z los deshace.</span></div></div>
+      </details>
       <div id="llmMode" class="hidden"></div>
       <div id="agentBox" class="hidden"></div>
     </div>
@@ -139,6 +151,18 @@
             <a href="https://claude.ai/new" target="_blank" rel="noopener">Claude ↗</a></div></div></div>
         <div class="step"><span class="sn">4</span><div class="sb"><b>Copy its whole reply and paste it here</b>. It is applied as a new version (⌘Z undoes it).
           <div class="row"><button data-cmd="paste">Paste reply</button></div></div></div>
+      </details>
+      <details class="tcard" id="llmGist">
+        <summary>C · With Claude, ChatGPT or Copilot connected to your Gist</summary>
+        <p class="note small">Nothing to run locally: the AI edits the figures directly in your Gist (through GitHub's MCP) and the app picks them up within about 30 seconds.</p>
+        <div class="step"><span class="sn">1</span><div class="sb"><b>Connect the app to your Gist</b> with the <b>Gist</b> button at the top. Each figure becomes a <code>.json</code> file in the Gist.</div></div>
+        <div class="step"><span class="sn">2</span><div class="sb"><b>Add GitHub's MCP to your AI</b> (once) with this address, which only gives access to Gists:
+          <code class="copyable">https://api.githubcopilot.com/mcp/x/gists</code>
+          <span class="note small">VS Code + Copilot: sign in with GitHub. Claude Code and others: a GitHub token with the "gist" scope.</span></div></div>
+        <div class="step"><span class="sn">3</span><div class="sb"><b>Select and write what you want</b> (saved in the Gist as <code>_selection.json</code>)
+          <textarea id="gistRequest" rows="3" placeholder="E.g.: put the selected boxes in a row"></textarea>
+          <div class="row"><button class="primary" id="gistSend">Send to the Gist and copy message</button></div>
+          <span class="note small">Paste the message into your AI. Changes arrive by themselves; ⌘Z undoes them.</span></div></div>
       </details>
       <div id="llmMode" class="hidden"></div>
       <div id="agentBox" class="hidden"></div>

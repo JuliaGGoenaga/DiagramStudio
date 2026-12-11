@@ -16,13 +16,19 @@ Nothing is uploaded anywhere unless you choose to: each person's figures stay in
 
 ### Sync across computers (GitHub Gist)
 
-The **Gist** button keeps all your figures, folders and images in a **secret Gist** in your own GitHub account and syncs them by itself (when something changes, when you come back to the tab and every 2 minutes), in both the browser and the local version.
+The **Gist** button keeps all your figures, folders and images in a **secret Gist** in your own GitHub account and syncs them by itself (when something changes, when you come back to the tab and about every 30 seconds), in both the browser and the local version.
 
 1. Create a token at [github.com/settings/tokens/new](https://github.com/settings/tokens/new?scopes=gist&description=Diagram%20Studio): *Classic*, tick only **gist**.
 2. Click **Gist**, paste the token and leave the ID empty: the app creates the Gist.
 3. On another computer or browser, paste the same token and the Gist ID.
 
 The newest version of each figure wins; deletions and moves travel too. Images go to a second secret Gist, one file per image. The token is stored only in your browser and only sent to GitHub. Secret Gists are not listed anywhere, but anyone with the link can open them.
+
+Each figure is one readable `.json` file in the Gist (folders are joined with `__`, e.g. `Chapter 2__fig_workflow.json`). The Gist also holds `_selection.json` (open figure, selected ids, your request) and `_instructions.md` (how an AI agent should edit the figures).
+
+### AI agents on the Gist (no local server)
+
+Any AI client that speaks MCP can edit your figures through **GitHub's MCP server**, limited to Gists: `https://api.githubcopilot.com/mcp/x/gists` (tools `get_gist`, `update_gist`…). In VS Code + Copilot sign in with GitHub; in Claude Code or other clients use a GitHub token with the `gist` scope. Then, in the app, open **Ask the AI → C**, select what you want to change, write the request and click **Send to the Gist and copy message**; paste the message into your AI. The app picks up the edited figure within about 30 seconds (⌘Z undoes it); figure files the agent creates appear in the list.
 
 ### Local (recommended)
 
