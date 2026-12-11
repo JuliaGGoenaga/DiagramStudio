@@ -50,7 +50,6 @@
 
   <section class="stage" id="stage">
     <div class="canvas-wrap" id="canvasWrap"><div id="canvas"></div></div>
-    <div class="hint" id="hint">Arrastra en vacío o dentro de un grupo: selección por área · grupos: clic en su borde o etiqueta · Shift o botón de selección múltiple: añadir a la selección · Doble clic: editar texto · ⌫ borrar · ⌘D duplicar · flechas: mover</div>
   </section>
 
   <aside class="right">
@@ -62,48 +61,38 @@
     <div class="tab" id="tab-props"></div>
     <div class="tab hidden" id="tab-theme"></div>
     <div class="tab hidden" id="tab-llm">
-      <p class="note small intro">Hay tres formas de pedir a una IA que cree o cambie la figura. La app no lleva IA dentro: la usas desde tu programa de siempre.</p>
-
       <details class="tcard" id="llmChat" open>
         <summary>A · Con un chat web (Copilot, ChatGPT, Claude.ai)</summary>
         <div class="step"><span class="sn">1</span><div class="sb"><b>Escribe lo que quieres</b>
           <textarea id="llmRequest" rows="4" placeholder="Ej.: Crea un diagrama de flujo con 5 pasos… / Pon las cajas seleccionadas en una fila…"></textarea>
           <label class="check"><input type="checkbox" id="llmIncludeDoc" checked> Incluir la figura actual (desmárcalo para crear una desde cero)</label>
           <label class="check"><input type="checkbox" id="llmOnlySel"> Cambiar solo lo seleccionado</label></div></div>
-        <div class="step"><span class="sn">2</span><div class="sb"><b>Copia el prompt</b> (instrucciones de estilo + figura + petición)
+        <div class="step"><span class="sn">2</span><div class="sb"><b>Copia el prompt</b>
           <div class="row"><button class="primary" id="copyPrompt">Copiar prompt</button>
           <button id="downloadPrompt" class="linklike" title="Si el chat corta los prompts largos, descárgalo y adjúntalo como archivo">o descargarlo como .txt</button></div></div></div>
-        <div class="step"><span class="sn">3</span><div class="sb"><b>Pégalo en un chat</b> y envíalo (puedes adjuntar una captura de referencia)
-          <div class="row links">
-            <a href="https://copilot.microsoft.com/" target="_blank" rel="noopener">Copilot ↗</a>
-            <a href="https://chatgpt.com/" target="_blank" rel="noopener">ChatGPT ↗</a>
-            <a href="https://claude.ai/new" target="_blank" rel="noopener">Claude ↗</a></div></div></div>
-        <div class="step"><span class="sn">4</span><div class="sb"><b>Copia toda su respuesta y pégala aquí</b>. Se aplica como versión nueva (⌘Z la deshace).
+        <div class="step"><span class="sn">3</span><div class="sb"><b>Pégalo en un chat</b></div></div>
+        <div class="step"><span class="sn">4</span><div class="sb"><b>Copia toda su respuesta y pégala aquí</b>
           <div class="row"><button data-cmd="paste">Pegar respuesta</button></div></div></div>
       </details>
 
       <details class="tcard" id="llmGist">
         <summary>B · Con Claude, ChatGPT o Copilot conectados a tu Gist</summary>
-        <p class="note small">Sin correr nada en local: la IA edita las figuras directamente en tu Gist (con el MCP de GitHub) y la app las recoge sola (mira el Gist cada 20 s durante 10 minutos tras enviar).</p>
-        <div class="step"><span class="sn">1</span><div class="sb"><b>Conecta la app a tu Gist</b> con el botón <b>Gist</b> de arriba. Cada figura queda como un archivo <code>.json</code> del Gist.</div></div>
-        <div class="step"><span class="sn">2</span><div class="sb"><b>Añade a tu IA el MCP de GitHub</b> (una vez) con esta dirección, que solo da acceso a los Gists:
+        <div class="step"><span class="sn">1</span><div class="sb"><b>Conecta la app a tu Gist</b> con el botón <b>Gist</b> de arriba.</div></div>
+        <div class="step"><span class="sn">2</span><div class="sb"><b>Añade a tu IA el MCP de GitHub</b> con esta dirección:
           <code class="copyable">https://api.githubcopilot.com/mcp/x/gists</code>
           <span class="note small">VS Code + Copilot: inicia sesión con GitHub. Claude Code u otros: un token de GitHub con permiso «gist».</span></div></div>
-        <div class="step"><span class="sn">3</span><div class="sb"><b>Selecciona y escribe lo que quieres</b> (se guarda en el Gist como <code>_selection.json</code>)
+        <div class="step"><span class="sn">3</span><div class="sb"><b>Selecciona y escribe lo que quieres</b>
           <textarea id="gistRequest" rows="3" placeholder="Ej.: pon las cajas seleccionadas en una fila"></textarea>
-          <div class="row"><button class="primary" id="gistSend">Enviar al Gist y copiar mensaje</button></div>
-          <span class="note small">Pega el mensaje en tu IA. Los cambios llegan solos; ⌘Z los deshace.</span></div></div>
+          <div class="row"><button class="primary" id="gistSend">Enviar al Gist y copiar mensaje</button></div></div></div>
       </details>
 
       <details class="tcard" id="llmAgent">
         <summary>C · Con Claude Code (o Copilot / Codex) en esta carpeta</summary>
-        <p class="note small">Lo más cómodo si tienes esta app abierta en local (en la cabecera pone «Local · agente conectado»).</p>
         <ol class="steps">
           <li><b>Selecciona</b> en la figura lo que quieres cambiar (opcional).</li>
           <li><b>Escríbelo en el chat</b> de Claude Code, por ejemplo: <em>«en la figura abierta, pon las cajas seleccionadas en una fila y en color de variables»</em>.</li>
-          <li>El agente edita el archivo <code>.json</code> de la figura y <b>la vista se actualiza sola</b>. Si no te gusta, ⌘Z.</li>
+          <li>El agente edita el archivo <code>.json</code> de la figura y <b>la vista se actualiza sola</b>.</li>
         </ol>
-        <p class="note small">El agente ve qué figura tienes abierta y qué has seleccionado (se guarda solo en <code>diagrams/.selection.json</code>). Si prefieres, escribe la petición aquí y pulsa el botón; luego en el chat basta con decir <em>«haz lo que pide .selection.json»</em>.</p>
         <label class="field"><span>Petición (opcional)</span>
           <textarea id="agentRequest" rows="3" placeholder="Ej.: alinea las cajas seleccionadas y ponlas en color de objetivos"></textarea>
         </label>
@@ -117,48 +106,38 @@
 
 <dialog id="dlg"><form method="dialog" id="dlgForm"></form></dialog>
 <template id="tab-llm-en">
-      <p class="note small intro">There are three ways to ask an AI to create or change the figure. The app has no AI inside: you use the one you already have.</p>
-
       <details class="tcard" id="llmChat" open>
         <summary>A · With a web chat (Copilot, ChatGPT, Claude.ai)</summary>
         <div class="step"><span class="sn">1</span><div class="sb"><b>Write what you want</b>
           <textarea id="llmRequest" rows="4" placeholder="E.g.: Create a 5-step flowchart… / Put the selected boxes in a row…"></textarea>
           <label class="check"><input type="checkbox" id="llmIncludeDoc" checked> Include the current figure (untick to create one from scratch)</label>
           <label class="check"><input type="checkbox" id="llmOnlySel"> Change only the selection</label></div></div>
-        <div class="step"><span class="sn">2</span><div class="sb"><b>Copy the prompt</b> (style instructions + figure + request)
+        <div class="step"><span class="sn">2</span><div class="sb"><b>Copy the prompt</b>
           <div class="row"><button class="primary" id="copyPrompt">Copy prompt</button>
           <button id="downloadPrompt" class="linklike" title="If the chat cuts long prompts, download it and attach it as a file">or download it as .txt</button></div></div></div>
-        <div class="step"><span class="sn">3</span><div class="sb"><b>Paste it into a chat</b> and send it (you can attach a reference screenshot)
-          <div class="row links">
-            <a href="https://copilot.microsoft.com/" target="_blank" rel="noopener">Copilot ↗</a>
-            <a href="https://chatgpt.com/" target="_blank" rel="noopener">ChatGPT ↗</a>
-            <a href="https://claude.ai/new" target="_blank" rel="noopener">Claude ↗</a></div></div></div>
-        <div class="step"><span class="sn">4</span><div class="sb"><b>Copy its whole reply and paste it here</b>. It is applied as a new version (⌘Z undoes it).
+        <div class="step"><span class="sn">3</span><div class="sb"><b>Paste it into a chat</b></div></div>
+        <div class="step"><span class="sn">4</span><div class="sb"><b>Copy its whole reply and paste it here</b>
           <div class="row"><button data-cmd="paste">Paste reply</button></div></div></div>
       </details>
 
       <details class="tcard" id="llmGist">
         <summary>B · With Claude, ChatGPT or Copilot connected to your Gist</summary>
-        <p class="note small">Nothing to run locally: the AI edits the figures directly in your Gist (through GitHub's MCP) and the app picks them up by itself (it checks the Gist every 20 s for 10 minutes after sending).</p>
-        <div class="step"><span class="sn">1</span><div class="sb"><b>Connect the app to your Gist</b> with the <b>Gist</b> button at the top. Each figure becomes a <code>.json</code> file in the Gist.</div></div>
-        <div class="step"><span class="sn">2</span><div class="sb"><b>Add GitHub's MCP to your AI</b> (once) with this address, which only gives access to Gists:
+        <div class="step"><span class="sn">1</span><div class="sb"><b>Connect the app to your Gist</b> with the <b>Gist</b> button at the top.</div></div>
+        <div class="step"><span class="sn">2</span><div class="sb"><b>Add GitHub's MCP to your AI</b> with this address:
           <code class="copyable">https://api.githubcopilot.com/mcp/x/gists</code>
           <span class="note small">VS Code + Copilot: sign in with GitHub. Claude Code and others: a GitHub token with the "gist" scope.</span></div></div>
-        <div class="step"><span class="sn">3</span><div class="sb"><b>Select and write what you want</b> (saved in the Gist as <code>_selection.json</code>)
+        <div class="step"><span class="sn">3</span><div class="sb"><b>Select and write what you want</b>
           <textarea id="gistRequest" rows="3" placeholder="E.g.: put the selected boxes in a row"></textarea>
-          <div class="row"><button class="primary" id="gistSend">Send to the Gist and copy message</button></div>
-          <span class="note small">Paste the message into your AI. Changes arrive by themselves; ⌘Z undoes them.</span></div></div>
+          <div class="row"><button class="primary" id="gistSend">Send to the Gist and copy message</button></div></div></div>
       </details>
 
       <details class="tcard" id="llmAgent">
         <summary>C · With Claude Code (or Copilot / Codex) in this folder</summary>
-        <p class="note small">The easiest way when the app runs locally (the header says “Local · agent connected”).</p>
         <ol class="steps">
           <li><b>Select</b> what you want to change in the figure (optional).</li>
           <li><b>Write it in the chat</b> of Claude Code, e.g. <em>“in the open figure, put the selected boxes in a row and in the variables colour”</em>.</li>
-          <li>The agent edits the figure's <code>.json</code> file and <b>the view updates by itself</b>. Don't like it? ⌘Z.</li>
+          <li>The agent edits the figure's <code>.json</code> file and <b>the view updates by itself</b>.</li>
         </ol>
-        <p class="note small">The agent sees which figure is open and what you selected (saved automatically in <code>diagrams/.selection.json</code>). If you prefer, write the request here and press the button; then in the chat just say <em>“do what .selection.json asks”</em>.</p>
         <label class="field"><span>Request (optional)</span>
           <textarea id="agentRequest" rows="3" placeholder="E.g.: align the selected boxes and give them the objectives colour"></textarea>
         </label>
