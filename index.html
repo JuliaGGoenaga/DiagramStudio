@@ -15,9 +15,6 @@
   <span id="saveState" class="save-state"></span>
   <div class="spacer"></div>
   <div class="btn-group">
-    <button data-cmd="new" title="Nuevo diagrama">Nuevo</button>
-    <button data-cmd="import" title="Importar archivo .json">Importar</button>
-    <button data-cmd="paste" title="Pegar el JSON que te devuelve el LLM">Pegar JSON</button>
     <button data-cmd="link" id="linkBtn" title="Enlazar un archivo .json del disco: se recarga si otro programa lo cambia (Chrome/Edge)">Enlazar archivo</button>
     <button data-cmd="versions" title="Versiones guardadas">Versiones</button>
   </div>
@@ -43,6 +40,7 @@
       <div class="spacer"></div>
       <button class="ib" data-cmd="newFolder" title="Nueva carpeta" id="btnNewFolder"></button>
       <button class="ib" data-cmd="new" title="Nueva figura" id="btnNewFig"></button>
+      <button class="ib" data-cmd="import" title="Importar figura (.json)" id="btnImport"></button>
     </div>
     <div id="docList" class="doc-list" title=""></div>
     <p class="note small list-hint">Arrastra una figura a una carpeta para moverla. Doble clic en el nombre para renombrar.</p>

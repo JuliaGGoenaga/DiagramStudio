@@ -509,6 +509,7 @@ $('toolbar').innerHTML = TB.map(([g, items]) => `<div class="tb-group" data-grou
   `<button class="ib" ${t === 'add' ? `data-add="${v}"` : `data-cmd="${v}"`} title="${tip}" aria-label="${tip}">${icon(ic)}</button>`).join('')}</div>`).join('');
 $('btnNewFolder').innerHTML = icon('newFolder', 17);
 $('btnNewFig').innerHTML = icon('newFile', 17);
+$('btnImport').innerHTML = icon('importFile', 17);
 function syncToggles() {
   document.querySelector('[data-cmd="multi"]')?.classList.toggle('on', !!S.multi);
   document.querySelector('[data-cmd="snap"]')?.classList.toggle('on', !!S.snap);

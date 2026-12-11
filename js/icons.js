@@ -47,6 +47,7 @@ const I = {
   file: '<path d="M6.5 3.5h7l4 4v13h-11z"/><path d="M13.5 3.5v4h4"/>',
   rename: '<path d="M4 20h4L19 9l-4-4L4 16z"/>',
   chevron: '<path d="M9 6l6 6-6 6"/>',
+  importFile: '<path d="M12 15V4.5m-4.5 4.5L12 4.5 16.5 9M5 14.5v5h14v-5"/>',
   download: '<path d="M12 4v11m-4.5-4.5L12 15l4.5-4.5M5 19.5h14"/>',
   more: '<circle cx="6" cy="12" r="1.3" fill="currentColor"/><circle cx="12" cy="12" r="1.3" fill="currentColor"/><circle cx="18" cy="12" r="1.3" fill="currentColor"/>',
 };
