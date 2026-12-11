@@ -542,10 +542,11 @@ $('gistSend').addEventListener('click', async () => {
   if (!sync.configured()) { toast(L('Primero conecta la app a tu Gist (botón Gist, arriba)', 'First connect the app to your Gist (Gist button, at the top)'), 4000); return; }
   sync.request.text = $('gistRequest').value;
   await io.saveNow();
-  const ok = await sync.syncNow();
+  const ok = await sync.syncNow({ sendSelection: true });
   const id = sync.cfg().id;
   const msg = L(`Lee _instructions.md de mi Gist de GitHub ${id} y haz lo que pide _selection.json.`, `Read _instructions.md in my GitHub Gist ${id} and do what _selection.json asks.`);
   try { await navigator.clipboard.writeText(msg); } catch { /* */ }
+  if (ok) sync.watchForAgent();
   toast(ok ? L('Enviado al Gist. Mensaje copiado: pégalo en tu IA', 'Sent to the Gist. Message copied: paste it into your AI') : L('No se pudo sincronizar con el Gist', 'Could not sync with the Gist'), 4500);
 });
 
@@ -572,7 +573,7 @@ const hm = t => new Date(t).toLocaleTimeString([], { hour: '2-digit', minute: '2
 function syncLine(st = sync.status) {
   if (!sync.configured()) return L('Sin conectar.', 'Not connected.');
   if (st.state === 'busy') return st.msg || L('Sincronizando…', 'Syncing…');
-  if (st.state === 'pending') return L('Hay cambios que se subirán en unos segundos.', 'There are changes that will be uploaded in a few seconds.');
+  if (st.state === 'pending') return L('Cambios guardados aquí; se subirán al cambiar de figura o al salir de la pestaña.', 'Changes saved here; they will be uploaded when you switch figure or leave the tab.');
   if (st.state === 'err') return '⚠ ' + st.msg;
   if (st.state === 'ask') return L('Esperando tu respuesta…', 'Waiting for your answer…');
   const at = sync.lastSync();
@@ -612,8 +613,8 @@ function syncDialog() {
   openDialog(`
     <h2>${L('Sincronizar con GitHub Gist', 'Sync with GitHub Gist')}</h2>
     <p class="note">${L(
-      'Guarda todas tus figuras, carpetas e imágenes en un Gist secreto de tu cuenta de GitHub y las mantiene iguales en todos tus ordenadores y navegadores. Se sincroniza solo al cambiar algo, al volver a la pestaña y cada 30 segundos más o menos. Cada figura es un archivo .json del Gist, así una IA conectada a GitHub puede editarlas (ver Pedir a la IA → C).',
-      'Keeps all your figures, folders and images in a secret Gist in your GitHub account, the same on every computer and browser. It syncs by itself when something changes, when you come back to the tab and about every 30 seconds. Each figure is a .json file in the Gist, so an AI connected to GitHub can edit them (see Ask the AI → C).')}</p>
+      'Guarda todas tus figuras, carpetas e imágenes en un Gist secreto de tu cuenta de GitHub y las mantiene iguales en todos tus ordenadores y navegadores. Se sincroniza al abrir la app, al cambiar de figura y al salir de la pestaña (no mientras editas, para gastar pocas llamadas de GitHub); «Sincronizar ahora» lo fuerza. Cada figura es un archivo .json del Gist, así una IA conectada a GitHub puede editarlas (ver Pedir a la IA → C).',
+      'Keeps all your figures, folders and images in a secret Gist in your GitHub account, the same on every computer and browser. It syncs when the app opens, when you switch figure and when you leave the tab (not while you edit, to use few GitHub calls); “Sync now” forces it. Each figure is a .json file in the Gist, so an AI connected to GitHub can edit them (see Ask the AI → C).')}</p>
     ${sync.configured() ? '' : `<ol class="sync-steps">
       <li>${L('Crea un token en', 'Create a token at')} <a href="https://github.com/settings/tokens/new?scopes=gist&description=Diagram%20Studio" target="_blank" rel="noopener">github.com/settings/tokens/new</a>: ${L('<b>Classic</b>, marca solo <b>gist</b> → Generate token.', '<b>Classic</b>, tick only <b>gist</b> → Generate token.')}</li>
       <li>${L('Pégalo aquí. La primera vez deja el ID vacío: la app crea el Gist.', 'Paste it here. The first time leave the ID empty: the app creates the Gist.')}</li>

@@ -30,13 +30,38 @@ export const status = { state: configured() ? 'idle' : 'off', msg: '', figures: 
 function setStatus(state, msg = '') { Object.assign(status, { state, msg }); emit('sync-status', status); }
 
 const hdr = token => ({ Authorization: 'token ' + token, Accept: 'application/vnd.github+json', 'Content-Type': 'application/json' });
+// GitHub allows 5000 API calls an hour per account. Reading a Gist that has not changed costs nothing
+// (conditional request answered with 304), and when the limit is reached we stop until it resets.
+const PAUSE = 'ds.gist.pauseUntil';
+const etags = {}, cached = {};
+export const quota = { remaining: null, reset: 0 };
+function noteQuota(r) {
+  const rem = r.headers.get('x-ratelimit-remaining'), reset = r.headers.get('x-ratelimit-reset');
+  if (rem != null) Object.assign(quota, { remaining: Number(rem), reset: Number(reset) * 1000 || 0 });
+}
 async function gh(method, url, body) {
-  const r = await fetch(url, { method, headers: hdr(cfg().token), body: body ? JSON.stringify(body) : undefined, cache: 'no-store' });
+  const pause = Number(localStorage.getItem(PAUSE) || 0);
+  if (Date.now() < pause) throw new Error(L(`Límite de GitHub alcanzado: se reintenta a las ${hhmm(pause)}`, `GitHub limit reached: retrying at ${hhmm(pause)}`));
+  const headers = hdr(cfg().token);
+  if (method === 'GET' && etags[url] && cached[url]) headers['If-None-Match'] = etags[url];
+  const r = await fetch(url, { method, headers, body: body ? JSON.stringify(body) : undefined, cache: 'no-store' });
+  noteQuota(r);
+  if (r.status === 304 && cached[url]) return structuredClone(cached[url]);
+  if ((r.status === 403 || r.status === 429) && (r.headers.get('x-ratelimit-remaining') === '0' || r.headers.get('retry-after'))) {
+    const until = r.headers.get('retry-after') ? Date.now() + Number(r.headers.get('retry-after')) * 1000 : (Number(r.headers.get('x-ratelimit-reset')) * 1000 || Date.now() + 15 * 60e3);
+    localStorage.setItem(PAUSE, String(until));
+    throw new Error(L(`Límite de GitHub alcanzado: se reintenta a las ${hhmm(until)}. Tus cambios están guardados aquí.`, `GitHub limit reached: retrying at ${hhmm(until)}. Your changes are saved here.`));
+  }
+  if (method !== 'GET') { for (const k in etags) delete etags[k]; }
   if (r.status === 401) throw new Error('Token no válido o caducado');
   if (r.status === 404) throw new Error('No encuentro el Gist (revisa el ID y que el token tenga permiso «gist»)');
   if (!r.ok) throw new Error('GitHub ' + r.status + ': ' + (await r.text()).slice(0, 160));
-  return r.status === 204 ? null : r.json();
+  if (r.status === 204) return null;
+  const json = await r.json();
+  if (method === 'GET' && r.headers.get('etag')) { etags[url] = r.headers.get('etag'); cached[url] = structuredClone(json); }
+  return json;
 }
+const hhmm = t => new Date(t).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
 async function fileText(f) { return f.truncated ? (await fetch(f.raw_url, { cache: 'no-store' })).text() : f.content; }
 
 // ---------- connect / create / disconnect ----------
@@ -125,8 +150,10 @@ const srcsOf = doc => (doc?.nodes || []).flatMap(n => [n.src, n.srcOriginal]).fi
 
 // ---------- the sync itself ----------
 let running = null, again = false;
+let forceSel = false;   // the selection is uploaded only for "Ask the AI", or along with other changes
 export function syncNow(opts) {
   if (!configured()) return Promise.resolve(false);
+  if (opts?.sendSelection) forceSel = true;
   if (running) { again = true; return running; }
   running = doSync(opts).finally(() => { running = null; if (again) { again = false; syncNow(); } });
   return running;
@@ -258,13 +285,15 @@ async function doSync({ uploadHere } = {}) {
     }
     for (const [p, r] of Object.entries(rFile)) if (!merged[p] && gist.files[r.file]) files[r.file] = null;
     const sel = selectionText();
-    if (sel && sel !== (gist.files[SEL] ? stripAt(await fileText(gist.files[SEL])) : '')) files[SEL] = { content: withAt(sel) };
+    const selChanged = sel && sel !== (gist.files[SEL] ? stripAt(await fileText(gist.files[SEL])) : '');
     if (!gist.files[INSTR] || await fileText(gist.files[INSTR]) !== INSTRUCTIONS) files[INSTR] = { content: INSTRUCTIONS };
     const next = { app: 'Diagram Studio', format: 2, assetsGist: imgGist, folders, figures: figuresOut, deleted: prune(tombs, now), deletedFolders: prune(dirTombs, now), assets };
     const E = emptyIndex();
     const sameIndex = remote.format === 2 && ['assetsGist', 'folders', 'deleted', 'deletedFolders', 'assets'].every(k => JSON.stringify(next[k]) === JSON.stringify(remote[k] ?? E[k]))
       && JSON.stringify(figuresOut) === JSON.stringify(Object.fromEntries(Object.entries(rawFigures).sort(([a], [b]) => a.localeCompare(b))));
     if (!sameIndex || !f) files[INDEX] = { content: JSON.stringify({ ...next, savedAt: now }, null, 1) };
+    if (selChanged && (forceSel || Object.keys(files).length)) files[SEL] = { content: withAt(sel) };
+    forceSel = false;
     if (Object.keys(files).length) await gh('PATCH', `${API}/${cfg().id}`, { files });
     lastSel = sel;
     if (external.length) toast(L(`${external.length} figura(s) cambiada(s) fuera de la app (Gist)`, `${external.length} figure(s) changed outside the app (Gist)`), 3500);
@@ -328,15 +357,28 @@ How to work here:
 function prune(t, now) { return Object.fromEntries(Object.entries(t).filter(([, v]) => now - v < 180 * 864e5)); }
 
 // ---------- automatic sync ----------
-let timer = 0;
-on('change', () => { if (configured()) { clearTimeout(timer); timer = setTimeout(syncNow, 4000); if (status.state !== 'busy') setStatus('pending'); } });
-on('list', () => { if (configured() && !running) { clearTimeout(timer); timer = setTimeout(syncNow, 4000); } });
-addEventListener('focus', () => { if (configured() && Date.now() - lastSync() > 20_000) syncNow(); });
+// Only at moments that matter (not while editing): when the app opens, when you switch figure,
+// when you leave the tab or close it, and with "Sincronizar ahora" / "Pedir a la IA".
+// Each figure is saved here (disk or browser) at once, so nothing is lost in between.
+let timer = 0, lastRef = null;
+on('change', () => { if (configured() && status.state !== 'busy' && status.state !== 'err') setStatus('pending'); });
+on('doc', () => {
+  const r = S.ref?.name || null;
+  if (r === lastRef) return;
+  const first = lastRef === null; lastRef = r;
+  if (!configured() || first) return;
+  clearTimeout(timer); timer = setTimeout(syncNow, 1500);
+});
 document.addEventListener('visibilitychange', () => {
   if (!configured()) return;
-  if (document.visibilityState === 'hidden') { clearTimeout(timer); syncNow(); }
-  else if (Date.now() - lastSync() > 20_000) syncNow();
+  if (document.visibilityState === 'hidden') { if (status.state === 'pending') { clearTimeout(timer); syncNow(); } }
+  else if (Date.now() - lastSync() > 10 * 60e3) syncNow();
 });
-setInterval(() => { if (configured() && document.visibilityState === 'visible' && Date.now() - lastSync() > 30_000) syncNow(); }, 10_000);
-// the selection travels too (debounced), so an agent on the Gist knows what "this" is
-on('select', () => { if (configured() && !running) { const t = selectionText(); if (t !== lastSel) { clearTimeout(timer); timer = setTimeout(syncNow, 5000); } } });
+
+// after "Send to the Gist" an agent will edit it: look every 20 s for 10 minutes (unchanged reads are free)
+let watchT = 0;
+export function watchForAgent(ms = 10 * 60e3) {
+  clearInterval(watchT);
+  const end = Date.now() + ms;
+  watchT = setInterval(() => { if (Date.now() > end || !configured()) return clearInterval(watchT); if (document.visibilityState === 'visible') syncNow(); }, 20_000);
+}
