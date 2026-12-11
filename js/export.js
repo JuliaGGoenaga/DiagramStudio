@@ -61,20 +61,38 @@ export async function pngBlob(o = {}) {
   ctx.drawImage(img, 0, 0, c.width, c.height);
   URL.revokeObjectURL(url);
   const blob = await new Promise(res => c.toBlob(res, 'image/png'));
-  return setPngDpi(blob, Math.round(96 * scale));
+  const d = o.doc || S.doc;
+  return setPngDpi(blob, Math.round(96 * scale), { title: d.meta.title, caption: d.meta.caption });
 }
 
-// Write a pHYs chunk so Word/PowerPoint place the PNG at its intended physical size.
-async function setPngDpi(blob, dpi) {
+// Write a pHYs chunk so Word/PowerPoint place the PNG at its intended physical size, and the figure's
+// title and caption as the file's metadata (PNG text fields + XMP, read by Finder, Explorer, Lightroom…).
+function pngChunk(type, data) {
+  const c = new Uint8Array(12 + data.length), dv = new DataView(c.buffer);
+  dv.setUint32(0, data.length); c.set(new TextEncoder().encode(type), 4); c.set(data, 8);
+  dv.setUint32(8 + data.length, crc32(c.subarray(4, 8 + data.length)));
+  return c;
+}
+const itxt = (key, text) => { const e = new TextEncoder(); return pngChunk('iTXt', new Uint8Array([...e.encode(key), 0, 0, 0, 0, 0, ...e.encode(text)])); };
+const xmlEsc = t => String(t).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+function xmp({ title, caption }) {
+  const alt = t => `<rdf:Alt><rdf:li xml:lang="x-default">${xmlEsc(t)}</rdf:li></rdf:Alt>`;
+  return `<?xpacket begin="\uFEFF" id="W5M0MpCehiHzreSzNTczkc9d"?><x:xmpmeta xmlns:x="adobe:ns:meta/"><rdf:RDF xmlns:rdf="http://www.w3.org/1999/02/22-rdf-syntax-ns#"><rdf:Description rdf:about="" xmlns:dc="http://purl.org/dc/elements/1.1/" xmlns:xmp="http://ns.adobe.com/xap/1.0/">`
+    + (title ? `<dc:title>${alt(title)}</dc:title>` : '') + (caption ? `<dc:description>${alt(caption)}</dc:description>` : '')
+    + `<xmp:CreatorTool>Diagram Studio</xmp:CreatorTool></rdf:Description></rdf:RDF></x:xmpmeta><?xpacket end="r"?>`;
+}
+async function setPngDpi(blob, dpi, meta = {}) {
   const buf = new Uint8Array(await blob.arrayBuffer());
   const ppm = Math.round(dpi / 0.0254);
-  const chunk = new Uint8Array(21);
-  const dv = new DataView(chunk.buffer);
-  dv.setUint32(0, 9); chunk.set([112, 72, 89, 115], 4); dv.setUint32(8, ppm); dv.setUint32(12, ppm); chunk[16] = 1;
-  dv.setUint32(17, crc32(chunk.subarray(4, 17)));
-  const out = new Uint8Array(buf.length + 21);
-  out.set(buf.subarray(0, 33)); out.set(chunk, 33); out.set(buf.subarray(33), 54);
-  return new Blob([out], { type: 'image/png' });
+  const phys = new Uint8Array(9), dv = new DataView(phys.buffer);
+  dv.setUint32(0, ppm); dv.setUint32(4, ppm); phys[8] = 1;
+  const title = String(meta.title || '').trim(), caption = String(meta.caption || '').trim();
+  const chunks = [pngChunk('pHYs', phys)];
+  if (title) chunks.push(itxt('Title', title));
+  if (caption) chunks.push(itxt('Description', caption));
+  chunks.push(itxt('Software', 'Diagram Studio'));
+  if (title || caption) chunks.push(itxt('XML:com.adobe.xmp', xmp({ title, caption })));
+  return new Blob([buf.subarray(0, 33), ...chunks, buf.subarray(33)], { type: 'image/png' });
 }
 /** A plain .zip (no compression) from [{ name, data: Blob | string }]. */
 export async function zipBlob(entries) {
@@ -141,6 +159,7 @@ export async function pptxBlob(o = {}) {
   pptx.defineLayout({ name: 'FIG', width: Math.max(1, IN(vb.w)), height: Math.max(1, IN(vb.h)) });
   pptx.layout = 'FIG';
   pptx.title = doc.meta.title || 'Diagram';
+  if (doc.meta.caption) pptx.subject = String(doc.meta.caption).trim();
   const slide = pptx.addSlide();
   if (o.background && o.background !== 'none') slide.background = { color: hex(o.background) };
 

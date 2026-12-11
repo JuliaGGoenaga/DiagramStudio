@@ -247,8 +247,9 @@ export function renderSVG(doc, opts = {}) {
     ? `<rect x="${vb.x}" y="${vb.y}" width="${vb.w}" height="${vb.h}" fill="${opts.background}"/>` : '';
   const scale = opts.scale || 1;
   const title = doc.meta.title ? `<title>${esc(doc.meta.title)}</title>` : '';
+  const desc = !opts.editor && doc.meta.caption ? `<desc>${esc(String(doc.meta.caption).trim())}</desc>` : '';
   const overlay = opts.editor ? overlayLayer(doc, idx, opts) : '';
-  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${vb.x} ${vb.y} ${vb.w} ${vb.h}" width="${vb.w * scale}" height="${vb.h * scale}">${title}<defs>${defs(theme, markers)}</defs>${bg}${opts.editor && opts.layout ? layoutSvg(doc.meta) : ''}<g id="groups">${groups}</g><g id="edges">${edges}</g><g id="nodes">${nodes}</g><g id="labels">${labels}</g>${overlay}</svg>`;
+  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${vb.x} ${vb.y} ${vb.w} ${vb.h}" width="${vb.w * scale}" height="${vb.h * scale}">${title}${desc}<defs>${defs(theme, markers)}</defs>${bg}${opts.editor && opts.layout ? layoutSvg(doc.meta) : ''}<g id="groups">${groups}</g><g id="edges">${edges}</g><g id="nodes">${nodes}</g><g id="labels">${labels}</g>${overlay}</svg>`;
 }
 
 /** Rotation (degrees) of a node or label, from its own style. */
