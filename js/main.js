@@ -667,7 +667,6 @@ function syncDialog() {
   $('modeBadge').classList.toggle('local', local);
   if (local) $('llmAgent').open = true;
   if (!local) { $('llmAgent').querySelector('summary').textContent += ' (no disponible: abre la app en local)'; }
-  $('linkBtn').classList.toggle('hidden', !io.canLink());
   $('llmMode').innerHTML = local
     ? 'Modo <b>local</b>: el agente de tu app de código (Claude Code, Copilot, Codex…) edita <code>diagrams/*.json</code> y esta vista se actualiza sola. También puedes copiar el prompt para un chat.'
     : 'Modo <b>navegador</b>: escribe la petición, copia el prompt, pégalo en Copilot/ChatGPT/Claude y pega aquí su respuesta.';
