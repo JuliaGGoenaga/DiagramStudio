@@ -102,6 +102,13 @@ dialog .err { color: #B42318; font-size: 12px; white-space: pre-wrap; }
 
 body.hide-left { --lw: 0px; } body.hide-left .left { display: none; }
 body.hide-right { --rw: 0px; } body.hide-right .right { display: none; }
+/* drag the inner edge of a side panel to make it wider (double-click: back to the default) */
+.layout { position: relative; }
+.pgrip { position: absolute; top: 0; bottom: 0; width: 7px; cursor: col-resize; z-index: 5; grid-row: 1; }
+.pgrip.l { left: calc(var(--lw, 220px) - 4px); } .pgrip.r { right: calc(var(--rw, 300px) - 4px); }
+body.hide-left .pgrip.l, body.hide-right .pgrip.r { display: none; }
+.pgrip:hover, .pgrip.on { background: linear-gradient(90deg, transparent 3px, var(--accent) 3px, var(--accent) 4px, transparent 4px); }
+body.resizing { cursor: col-resize; user-select: none; }
 button.icon { padding: 3px 8px; font-size: 15px; line-height: 1; }
 .topbar { overflow-x: auto; }
 @media (max-width: 1100px) {

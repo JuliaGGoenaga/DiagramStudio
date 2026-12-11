@@ -697,3 +697,28 @@ window.addEventListener('pagehide', () => { io.saveNow(); });
 document.addEventListener('visibilitychange', () => { if (document.hidden) io.saveNow(); });
 // handy for debugging from the console
 window.ds = { S, emit };
+
+// ---------------- side panels: drag their inner edge to change the width ----------------
+(() => {
+  const root = document.documentElement, saved = JSON.parse(localStorage.getItem('ds.panels') || '{}');
+  const LIM = { lw: [160, 520], rw: [260, 720] };
+  const set = (k, v) => root.style.setProperty('--' + k, Math.round(Math.min(LIM[k][1], Math.max(LIM[k][0], v))) + 'px');
+  for (const k of ['lw', 'rw']) if (saved[k]) set(k, saved[k]);
+  for (const [sel, k] of [['aside.left', 'lw'], ['aside.right', 'rw']]) {
+    const panel = document.querySelector(sel); if (!panel) continue;
+    const grip = document.createElement('div');
+    grip.className = 'pgrip ' + (k === 'lw' ? 'l' : 'r'); grip.title = LANG === 'en' ? 'Drag to resize · double-click: default width' : 'Arrastra para cambiar el ancho · doble clic: ancho normal';
+    panel.parentElement.append(grip);
+    grip.addEventListener('pointerdown', ev => {
+      ev.preventDefault(); grip.setPointerCapture(ev.pointerId); grip.classList.add('on'); document.body.classList.add('resizing');
+      const x0 = ev.clientX, w0 = panel.getBoundingClientRect().width;
+      const move = e => set(k, k === 'lw' ? w0 + e.clientX - x0 : w0 - (e.clientX - x0));
+      const up = () => {
+        grip.removeEventListener('pointermove', move); grip.classList.remove('on'); document.body.classList.remove('resizing');
+        saved[k] = panel.getBoundingClientRect().width; localStorage.setItem('ds.panels', JSON.stringify(saved));
+      };
+      grip.addEventListener('pointermove', move); grip.addEventListener('pointerup', up, { once: true });
+    });
+    grip.addEventListener('dblclick', () => { root.style.removeProperty('--' + k); delete saved[k]; localStorage.setItem('ds.panels', JSON.stringify(saved)); });
+  }
+})();
