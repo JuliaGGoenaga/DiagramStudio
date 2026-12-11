@@ -7,7 +7,7 @@
 // and moves travel as tombstones.
 import { S, on, emit, toast } from './state.js';
 import * as io from './io.js';
-import { isFileSrc, putStored, hasStored, srcFor } from './assets.js';
+import { isFileSrc, putStored, hasStored, srcFor, remember } from './assets.js';
 import { extractJson } from './model.js';
 import { compactJson } from './prompt.js';
 
@@ -114,7 +114,7 @@ async function writeAsset(p, dataUrl) {
   if (S.mode === 'local') {
     const r = await fetch('api/assets/' + encodeURIComponent(p), { method: 'PUT', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ data: dataUrl }) });
     if (!r.ok) throw new Error('No se pudo guardar la imagen ' + p);
-    present.add(p);
+    present.add(p); remember(p, dataUrl);
   } else await putStored(p, dataUrl);
 }
 async function sha(s) {
@@ -226,12 +226,13 @@ async function doSync({ uploadHere } = {}) {
       if (pending > 4e6) await flush();
     }
     await flush();
+    let fetched = 0;
     for (const p of used) {
       if (!assets[p] || !imgGist || !owner || await haveAsset(p)) continue;
       setStatus('busy', 'Bajando imágenes…');
-      const r = await fetch(`https://gist.githubusercontent.com/${owner}/${imgGist}/raw/${assets[p].file}`);
-      if (r.ok) await writeAsset(p, (await r.text()).trim());
-      else if (r.status === 404) delete assets[p];   // listed but gone: a device that has it uploads it again
+      // no-store: a "not found" kept in the browser cache must not hide an image that is there now
+      const r = await fetch(`https://gist.githubusercontent.com/${owner}/${imgGist}/raw/${assets[p].file}`, { cache: 'no-store' });
+      if (r.ok) { await writeAsset(p, (await r.text()).trim()); fetched++; }
     }
     // Image files are never deleted from the Gist: a figure that looks empty or missing on one device
     // must not take its pictures away from the others (they are small and kept by content hash).
@@ -278,7 +279,7 @@ async function doSync({ uploadHere } = {}) {
       emit('change-external');
       toast('Figura actualizada desde el Gist · ⌘Z para deshacer');
     } else if (S.ref && toDrop.includes(S.ref.name)) emit('sync-lost-current');
-    else if (S.mode !== 'local' && used.size) emit('render');
+    if (fetched) emit('render');
     setStatus('ok');
     return true;
   } catch (e) {

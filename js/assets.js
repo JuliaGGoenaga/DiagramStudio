@@ -27,6 +27,8 @@ export const isFileSrc = s => typeof s === 'string' && !!s && !/^(data:|blob:|ht
 export const srcFor = s => mem.get(s) || s;
 export const hasStored = p => mem.has(p);
 
+/** Draw this image from memory right away (local mode: the file was just written to disk). */
+export const remember = (path, dataUrl) => { mem.set(path, dataUrl); };
 export async function putStored(path, dataUrl) { await run('readwrite', s => s.put(dataUrl, path)); mem.set(path, dataUrl); }
 export async function loadStored() {
   try {
