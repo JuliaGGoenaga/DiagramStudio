@@ -231,11 +231,10 @@ async function doSync({ uploadHere } = {}) {
       setStatus('busy', 'Bajando imágenes…');
       const r = await fetch(`https://gist.githubusercontent.com/${owner}/${imgGist}/raw/${assets[p].file}`);
       if (r.ok) await writeAsset(p, (await r.text()).trim());
+      else if (r.status === 404) delete assets[p];   // listed but gone: a device that has it uploads it again
     }
-    for (const p of Object.keys(assets)) if (!used.has(p)) delete assets[p];
-    const keepFiles = new Set(Object.values(assets).map(a => a.file));
-    const removeFiles = [...new Set(Object.values(remote.assets).map(a => a.file))].filter(n => !keepFiles.has(n));
-    if (removeFiles.length && imgGist) { try { await gh('PATCH', `${API}/${imgGist}`, { files: Object.fromEntries(removeFiles.map(n => [n, null])) }); } catch { /* next time */ } }
+    // Image files are never deleted from the Gist: a figure that looks empty or missing on one device
+    // must not take its pictures away from the others (they are small and kept by content hash).
 
     // this device
     for (const d of folders) if (!here.folders.includes(d)) await makeDir(d);
