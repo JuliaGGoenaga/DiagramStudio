@@ -613,8 +613,8 @@ function syncDialog() {
   openDialog(`
     <h2>${L('Sincronizar con GitHub Gist', 'Sync with GitHub Gist')}</h2>
     <p class="note">${L(
-      'Guarda todas tus figuras, carpetas e imágenes en un Gist secreto de tu cuenta de GitHub y las mantiene iguales en todos tus ordenadores y navegadores. Se sincroniza al abrir la app, al cambiar de figura y al salir de la pestaña (no mientras editas, para gastar pocas llamadas de GitHub); «Sincronizar ahora» lo fuerza. Cada figura es un archivo .json del Gist, así una IA conectada a GitHub puede editarlas (ver Pedir a la IA → C).',
-      'Keeps all your figures, folders and images in a secret Gist in your GitHub account, the same on every computer and browser. It syncs when the app opens, when you switch figure and when you leave the tab (not while you edit, to use few GitHub calls); “Sync now” forces it. Each figure is a .json file in the Gist, so an AI connected to GitHub can edit them (see Ask the AI → C).')}</p>
+      'Guarda todas tus figuras, carpetas e imágenes en un Gist secreto de tu cuenta de GitHub y las mantiene iguales en todos tus ordenadores y navegadores. Se sincroniza al abrir la app, al cambiar de figura y al salir de la pestaña (no mientras editas, para gastar pocas llamadas de GitHub); «Sincronizar ahora» lo fuerza. Cada figura es un archivo .json del Gist, así una IA conectada a GitHub puede editarlas (ver Pedir a la IA → B).',
+      'Keeps all your figures, folders and images in a secret Gist in your GitHub account, the same on every computer and browser. It syncs when the app opens, when you switch figure and when you leave the tab (not while you edit, to use few GitHub calls); “Sync now” forces it. Each figure is a .json file in the Gist, so an AI connected to GitHub can edit them (see Ask the AI → B).')}</p>
     ${sync.configured() ? '' : `<ol class="sync-steps">
       <li>${L('Crea un token en', 'Create a token at')} <a href="https://github.com/settings/tokens/new?scopes=gist&description=Diagram%20Studio" target="_blank" rel="noopener">github.com/settings/tokens/new</a>: ${L('<b>Classic</b>, marca solo <b>gist</b> → Generate token.', '<b>Classic</b>, tick only <b>gist</b> → Generate token.')}</li>
       <li>${L('Pégalo aquí. La primera vez deja el ID vacío: la app crea el Gist.', 'Paste it here. The first time leave the ID empty: the app creates the Gist.')}</li>
@@ -664,7 +664,8 @@ function syncDialog() {
   const local = S.mode === 'local';
   $('modeBadge').textContent = local ? 'Local · agente conectado' : 'Navegador';
   $('modeBadge').classList.toggle('local', local);
-  if (!local) { $('llmAgent').open = false; $('llmChat').open = true; $('llmAgent').querySelector('summary').textContent += ' (no disponible: abre la app en local)'; }
+  if (local) $('llmAgent').open = true;
+  if (!local) { $('llmAgent').querySelector('summary').textContent += ' (no disponible: abre la app en local)'; }
   $('linkBtn').classList.toggle('hidden', !io.canLink());
   $('llmMode').innerHTML = local
     ? 'Modo <b>local</b>: el agente de tu app de código (Claude Code, Copilot, Codex…) edita <code>diagrams/*.json</code> y esta vista se actualiza sola. También puedes copiar el prompt para un chat.'
