@@ -28,7 +28,7 @@ Each figure is one readable `.json` file in the Gist (folders are joined with `_
 
 ### AI agents on the Gist (no local server)
 
-Any AI client that speaks MCP can edit your figures through **GitHub's MCP server**, limited to Gists: `https://api.githubcopilot.com/mcp/x/gists` (tools `get_gist`, `update_gist`…). In VS Code + Copilot sign in with GitHub; in Claude Code or other clients use a GitHub token with the `gist` scope. Then, in the app, open **Ask the AI → B**, select what you want to change, write the request and click **Send to the Gist and copy message**; paste the message into your AI. The app checks the Gist every 20 seconds for 10 minutes after sending and picks up the edited figure (⌘Z undoes it); figure files the agent creates appear in the list.
+Any AI client that speaks MCP can edit your figures through **GitHub's MCP server**, limited to Gists: `https://api.githubcopilot.com/mcp/x/gists` (tools `get_gist`, `update_gist`…). In VS Code + Copilot sign in with GitHub; in Claude Code or other clients use a GitHub token with the `gist` scope. Then select what you want in the app and ask your AI, in its own window, to edit that figure in your Gist. When you leave the app's tab it uploads your changes and selection (`_selection.json`); when you come back it picks up what the AI changed (⌘Z undoes it); figure files the agent creates appear in the list.
 
 ### Local (recommended)
 

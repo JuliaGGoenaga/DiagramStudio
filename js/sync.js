@@ -387,10 +387,12 @@ on('doc', () => {
   if (!configured() || first) return;
   clearTimeout(timer); timer = setTimeout(syncNow, 1500);
 });
+// leaving the tab (e.g. to ask your AI): upload changes and what is selected;
+// coming back: fetch what the AI changed (an unchanged Gist costs no GitHub calls)
 document.addEventListener('visibilitychange', () => {
   if (!configured()) return;
-  if (document.visibilityState === 'hidden') { if (status.state === 'pending') { clearTimeout(timer); syncNow(); } }
-  else if (Date.now() - lastSync() > 10 * 60e3) syncNow();
+  if (document.visibilityState === 'hidden') { if (status.state === 'pending' || selectionText() !== lastSel) { clearTimeout(timer); syncNow({ sendSelection: true }); } }
+  else if (Date.now() - lastSync() > 15_000) syncNow();
 });
 
 // after "Send to the Gist" an agent will edit it: look every 20 s for 10 minutes (unchanged reads are free)
