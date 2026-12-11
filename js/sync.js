@@ -228,11 +228,15 @@ async function doSync({ uploadHere } = {}) {
     await flush();
     let fetched = 0;
     for (const p of used) {
+      // a pasted image (assets/img/<hash>.<ext>) missing from the index: its Gist file is img-<hash>.txt
+      const h = !assets[p] && p.match(/^assets\/img\/([0-9a-f]{20})\.\w+$/)?.[1];
+      if (h && imgGist && !(await haveAsset(p))) assets[p] = { file: `img-${h}.txt`, hash: '', size: 0, guessed: true };
       if (!assets[p] || !imgGist || !owner || await haveAsset(p)) continue;
       setStatus('busy', 'Bajando imágenes…');
       // no-store: a "not found" kept in the browser cache must not hide an image that is there now
       const r = await fetch(`https://gist.githubusercontent.com/${owner}/${imgGist}/raw/${assets[p].file}`, { cache: 'no-store' });
-      if (r.ok) { await writeAsset(p, (await r.text()).trim()); fetched++; }
+      if (r.ok) { const data = (await r.text()).trim(); await writeAsset(p, data); fetched++; if (assets[p].guessed) assets[p] = { file: assets[p].file, hash: await sha(data), size: data.length }; }
+      else if (assets[p].guessed) delete assets[p];
     }
     // Image files are never deleted from the Gist: a figure that looks empty or missing on one device
     // must not take its pictures away from the others (they are small and kept by content hash).
