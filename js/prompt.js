@@ -28,27 +28,22 @@ export function compactJson(doc) {
   return lines.join('\n');
 }
 
-// Pictures stay out of the prompt: they are heavy, an LLM can't see them anyway, and the user places them by hand.
-// When the answer is pasted back, keepImages() puts them back where they were.
+// Pictures go to the prompt as placeholders only (id, position, size; no file path): short to send,
+// arrows to them still make sense, and the LLM knows which areas to keep free. keepImages() restores them on paste.
 const isImg = n => n.variant === 'image';
 export function withoutImages(doc) {
-  const imgs = new Set(doc.nodes.filter(isImg).map(n => n.id));
-  return { ...doc, nodes: doc.nodes.filter(n => !imgs.has(n.id)), edges: doc.edges.filter(e => !imgs.has(e.from) && !imgs.has(e.to)) };
+  return { ...doc, nodes: doc.nodes.map(n => { if (!isImg(n)) return n; const { src, srcOriginal, ...rest } = n; return rest; }) };
 }
-/** Put back the images of `cur` (and their arrows) that the pasted diagram `raw` does not have. Changes raw. */
+/** Give the pictures of the pasted diagram `raw` their files back (the LLM may have moved or resized them). Changes raw. */
 export function keepImages(raw, cur) {
-  const nodes = (raw.nodes ||= []), edges = (raw.edges ||= []);
-  const ids = new Set(nodes.map(n => n.id));
+  const files = new Map(cur.nodes.filter(isImg).map(n => [n.id, n]));
   let back = 0;
-  cur.nodes.forEach((n, i) => {
-    if (!isImg(n) || ids.has(n.id)) return;
-    nodes.splice(Math.min(i, nodes.length), 0, structuredClone(n)); ids.add(n.id); back++;
-  });
-  const eids = new Set(edges.map(e => e.id));
-  const imgIds = new Set(cur.nodes.filter(isImg).map(n => n.id));
-  for (const e of cur.edges) {
-    if (eids.has(e.id) || !(imgIds.has(e.from) || imgIds.has(e.to)) || !ids.has(e.from) || !ids.has(e.to)) continue;
-    edges.push(structuredClone(e));
+  for (const n of raw.nodes || []) {
+    const o = files.get(n.id);
+    if (!o) continue;
+    n.variant = 'image';
+    for (const k of ['src', 'srcOriginal']) if (o[k] != null) n[k] = o[k];
+    back++;
   }
   return back;
 }
@@ -68,7 +63,7 @@ export async function buildPrompt({ request, includeDoc = true, onlySelection = 
     const empty = !S.doc.nodes.length && !S.doc.groups.length && !S.doc.labels.length;
     const imgs = S.doc.nodes.filter(isImg);
     if (!empty) parts.push('', '# CURRENT DIAGRAM', '', '```json', compactJson(withoutImages(S.doc)), '```');
-    if (imgs.length) parts.push('', `The figure also has ${imgs.length} picture(s), left out here on purpose: the user keeps and moves them by hand. Do not add image nodes. Keep these areas free (x, y, w, h): ${imgs.map(n => `[${n.x}, ${n.y}, ${n.w}, ${n.h}]`).join(', ')}.`);
+    if (imgs.length) parts.push('', `Nodes with variant "image" (${imgs.map(n => n.id).join(', ')}) are pictures the user places by hand; their file is left out here on purpose. Keep their ids. You may move or resize them (keep their proportions) and connect arrows to them; never put other elements on top of them. Do not add new image nodes.`);
   }
   parts.push('', '# HOW TO ANSWER',
     '- Write the COMPLETE diagram JSON directly in your chat reply, inside ONE ```json code block, so it can be copied and pasted.',
