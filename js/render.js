@@ -4,6 +4,7 @@ import { wrap, measure, esc } from './text.js';
 import { srcFor } from './assets.js';
 import { nodeFont, index, contentBox } from './model.js';
 import { box, route, along, midSegment, curveSegments, sampleCurve } from './router.js';
+import { layoutSvg, guidesSvg } from './layout.js';
 
 const r1 = v => Math.round(v * 100) / 100;
 
@@ -247,7 +248,7 @@ export function renderSVG(doc, opts = {}) {
   const scale = opts.scale || 1;
   const title = doc.meta.title ? `<title>${esc(doc.meta.title)}</title>` : '';
   const overlay = opts.editor ? overlayLayer(doc, idx, opts) : '';
-  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${vb.x} ${vb.y} ${vb.w} ${vb.h}" width="${vb.w * scale}" height="${vb.h * scale}">${title}<defs>${defs(theme, markers)}</defs>${bg}<g id="groups">${groups}</g><g id="edges">${edges}</g><g id="nodes">${nodes}</g><g id="labels">${labels}</g>${overlay}</svg>`;
+  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${vb.x} ${vb.y} ${vb.w} ${vb.h}" width="${vb.w * scale}" height="${vb.h * scale}">${title}<defs>${defs(theme, markers)}</defs>${bg}${opts.editor && opts.layout ? layoutSvg(doc.meta) : ''}<g id="groups">${groups}</g><g id="edges">${edges}</g><g id="nodes">${nodes}</g><g id="labels">${labels}</g>${overlay}</svg>`;
 }
 
 /** Rotation (degrees) of a node or label, from its own style. */
@@ -312,6 +313,7 @@ function overlayLayer(doc, idx, opts) {
     const hs = [['nw', x0 - 8, y0 - 8], ['ne', x1 + 8, y0 - 8], ['sw', x0 - 8, y1 + 8], ['se', x1 + 8, y1 + 8], ['e', x1 + 8, ym], ['s', xm, y1 + 8], ['w', x0 - 8, ym], ['n', xm, y0 - 8]];
     for (const [h, x, y] of hs) s += `<rect class="handle" data-handle="m-${h}" x="${x - 4}" y="${y - 4}" width="8" height="8" fill="#2F7CF6" stroke="#fff" stroke-width="1.2" pointer-events="all" style="cursor:${h}-resize"/>`;
   }
+  if (opts.layout) s += guidesSvg(doc.meta);
   if (opts.marquee) {
     const m = opts.marquee;
     s += `<rect x="${Math.min(m.x0, m.x1)}" y="${Math.min(m.y0, m.y1)}" width="${Math.abs(m.x1 - m.x0)}" height="${Math.abs(m.y1 - m.y0)}" fill="#2F7CF6" fill-opacity=".06" stroke="#2F7CF6" stroke-dasharray="3 3"/>`;

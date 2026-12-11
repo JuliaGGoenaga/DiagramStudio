@@ -36,6 +36,8 @@ const I = {
   sameSize: '<rect x="3.5" y="7.5" width="7" height="9" rx="1"/><rect x="13.5" y="7.5" width="7" height="9" rx="1"/><path d="M3.5 4h17M3.5 20h17" stroke-dasharray="2 2"/>',
   fitText: '<rect x="3.5" y="6.5" width="17" height="11" rx="2" stroke-dasharray="2.5 2"/><path d="M8 12h8"/>',
   multi: '<path d="M5 3.5l11 6.2-4.6 1.4L9.3 15.5z" fill="#fff"/><path d="M17 14v6M14 17h6"/>',
+  layout: '<rect x="3.5" y="4.5" width="17" height="15" rx="1.5"/><path d="M9.5 4.5v15M14.5 4.5v15" stroke-dasharray="2 1.6"/>',
+  arrangeGrid: '<rect x="4" y="4" width="6.5" height="6.5" rx="1"/><rect x="13.5" y="4" width="6.5" height="6.5" rx="1"/><rect x="4" y="13.5" width="6.5" height="6.5" rx="1"/><rect x="13.5" y="13.5" width="6.5" height="6.5" rx="1"/>',
   snap: '<path d="M4 4v16M10 4v16M16 4v16M4 4h16M4 10h16M4 16h16" stroke="#B5BCC6"/><circle cx="10" cy="10" r="2.2" fill="currentColor"/>',
   // list
   folder: '<path d="M3.5 7.5V17a1.5 1.5 0 0 0 1.5 1.5h14a1.5 1.5 0 0 0 1.5-1.5V9a1.5 1.5 0 0 0-1.5-1.5h-7L10 5.5H5A1.5 1.5 0 0 0 3.5 7v.5z"/>',

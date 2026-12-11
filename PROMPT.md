@@ -11,7 +11,7 @@ You create and edit **diagram JSON** for Diagram Studio, an editor of clean, min
 ```
 {
   "version": 1,
-  "meta":   { "title": str, "caption": str, "canvas": { "w": 1440, "h": 810, "grid": 8 } },
+  "meta":   { "title": str, "caption": str, "canvas": { "w": 1440, "h": 810, "grid": 8 }, "layout": { "cols", "rows", "margin", "gutter" }, "guides": [ { "x" } | { "y" } ] },
   "theme":  {},                        // leave {} unless asked; overrides of the visual system
   "groups": [ { "id", "label", "variant", "labelStyle", "labelAlign", "x", "y", "w", "h" } ],
   "nodes":  [ { "id", "variant", "title", "subtitle", "number", "numberStyle", "align", "shape", "group", "x", "y", "w", "h", "style" } ],
@@ -61,6 +61,7 @@ Colour tokens for `style` can also be tone or meaning names: `blue`, `blueSoft`,
 - `fromOffset` / `toOffset`: shift the attachment point along the side (px from its centre) so several arrows do not share one point.
 - `mid`: x (side-to-side) or y (top-to-bottom) of the middle elbow — use it to align elbows of parallel arrows.
 - `variant`: `default` grey · `dark` · `dashed` (optional / loop) · `accent` · `accentDashed` · `muted`. `arrow`: end | start | both | none.
+- `meta.layout` (design grid of columns/rows inside a margin) and `meta.guides` are editing aids, never drawn in exports: keep them as they are, and when present align boxes to their columns, rows and guides.
 - `shape`: leave it out for orthogonal arrows with elbows (the default, best for technical figures); `"curved"` for a smooth curve (feedback loops, organic links; `points` become points it passes through); `"straight"` for a direct diagonal line.
 - `label`: small italic text on the arrow; `labelOnLine: true` puts it on the line with a white gap (good for long feedback loops).
 

@@ -6,6 +6,7 @@ export const S = {
   sel: new Set(),
   zoom: 1,
   snap: true,
+  showLayout: true,        // design grid and guides visible in the editor
   multi: false,      // 'selección múltiple' toggle: clicks add/remove like Shift
   hist: new History(),
   ref: null,         // { type: 'local'|'browser'|'example'|'linked', name }

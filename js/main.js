@@ -6,11 +6,12 @@ import { renderProps, renderTheme } from './inspector.js';
 import * as io from './io.js';
 import { svgString, svgStringInline, pngBlob, pptxBlob, copyPng, download, fileBase, zipBlob } from './export.js';
 import { resolveTheme, styleOf } from './theme.js';
-import { nodeColors } from './render.js';
+import { nodeColors, bboxOf } from './render.js';
 import { buildPrompt, keepImages } from './prompt.js';
 import { icon } from './icons.js';
 import * as sync from './sync.js';
 import { loadStored, storeImage } from './assets.js';
+import { layoutBands } from './layout.js';
 
 const $ = id => document.getElementById(id);
 const dlg = $('dlg'), dlgForm = $('dlgForm');
@@ -200,6 +201,58 @@ async function promptName(title, value, hint = '') {
 }
 const safe = v => v.normalize('NFC').replace(/[\\/:*?"<>|#%]+/g, '-').trim();
 
+// "distribuciones tipo": put the selected boxes in a row, a column or a grid with equal gaps
+function arrangeDialog() {
+  const idx = new Map(['nodes', 'labels'].flatMap(k => S.doc[k].map(e => [e.id, { el: e, kind: k }])));
+  const its = [...S.sel].map(id => idx.get(id)).filter(Boolean);
+  if (its.length < 2) { toast(L('Selecciona al menos 2 cajas', 'Select at least 2 boxes')); return; }
+  const bands = layoutBands(S.doc.meta);
+  const n = its.length, auto = Math.ceil(Math.sqrt(n));
+  openDialog(`
+    <h2>${L('Colocar la selección', 'Arrange the selection')}</h2>
+    <p class="note">${L(`${n} elementos, en orden de lectura (de izquierda a derecha y de arriba abajo).`, `${n} elements, in reading order (left to right, top to bottom).`)}</p>
+    <div class="row">
+      <button type="button" data-p="${n}">${L('Fila', 'Row')}</button>
+      <button type="button" data-p="1">${L('Columna', 'Column')}</button>
+      <button type="button" data-p="${auto}">${L(`Rejilla ${auto} × ${Math.ceil(n / auto)}`, `Grid ${auto} × ${Math.ceil(n / auto)}`)}</button>
+    </div>
+    <div class="grid2">
+      <label class="field"><span>${L('columnas', 'columns')}</span><input type="number" id="agCols" min="1" value="${auto}"></label>
+      <label class="field"><span>${L('separación', 'gap')}</span><input type="number" id="agGap" min="0" step="8" value="32"></label>
+    </div>
+    <label class="check"><input type="checkbox" id="agSame" checked> ${L('Mismo tamaño para todas (el de la mayor)', 'Same size for all (the largest one)')}</label>
+    ${bands?.cols.length ? `<label class="check"><input type="checkbox" id="agLayout"> ${L('Encajar en las columnas de la rejilla de diseño', 'Fit into the design grid columns')}</label>` : ''}
+    <div class="actions"><button value="cancel">${L('Cancelar', 'Cancel')}</button><button class="primary" id="agOk" value="">${L('Colocar', 'Arrange')}</button></div>`, f => {
+    f.querySelectorAll('[data-p]').forEach(b => b.addEventListener('click', () => { f.querySelector('#agCols').value = b.dataset.p; }));
+    f.querySelector('#agOk').addEventListener('click', ev => {
+      ev.preventDefault();
+      const cols = Math.max(1, Math.round(Number(f.querySelector('#agCols').value) || 1));
+      const gap = Math.max(0, Number(f.querySelector('#agGap').value) || 0);
+      const same = f.querySelector('#agSame').checked, useL = !!f.querySelector('#agLayout')?.checked;
+      // reading order: rows by vertical position, then left to right
+      const bs = its.map(it => ({ it, b: bboxOf(it.el, it.kind) }));
+      const rowTol = Math.min(...bs.map(o => o.b.h)) / 2;
+      bs.sort((a, b) => (Math.abs(a.b.y - b.b.y) > rowTol ? a.b.y - b.b.y : a.b.x - b.b.x));
+      const x0 = Math.min(...bs.map(o => o.b.x)), y0 = Math.min(...bs.map(o => o.b.y));
+      const cw = Math.max(...bs.map(o => o.b.w)), ch = Math.max(...bs.map(o => o.b.h));
+      change(() => {
+        bs.forEach((o, i) => {
+          const c = i % cols, r = Math.floor(i / cols), el = o.it.el, box = o.it.kind === 'nodes';
+          if (useL) {
+            const band = bands.cols[c % bands.cols.length];
+            el.x = Math.round(band[0]); el.y = Math.round(y0 + r * (ch + gap));
+            if (box) { el.w = Math.round(band[1] - band[0]); if (same) el.h = ch; }
+          } else {
+            if (same && box) { el.w = cw; el.h = ch; }
+            el.x = Math.round(x0 + c * (cw + gap)); el.y = Math.round(y0 + r * (ch + gap));
+          }
+        });
+      });
+      dlg.close();
+    });
+  });
+}
+
 // a copy of a figure, next to it in the same folder, opened right away
 async function duplicateItem(name) {
   try {
@@ -363,6 +416,11 @@ const commands = {
   },
   multi: () => { S.multi = !S.multi; syncToggles(); toast(S.multi ? 'Selección múltiple: cada clic añade o quita' : 'Selección normal'); },
   snap: () => { S.snap = !S.snap; syncToggles(); },
+  layout: () => {
+    S.showLayout = !S.showLayout; syncToggles(); emit('render');
+    if (S.showLayout && !S.doc.meta.layout && !S.doc.meta.guides?.length) toast(L('Elige una rejilla o añade guías en Propiedades (sin nada seleccionado)', 'Pick a grid or add guides in Properties (with nothing selected)'), 4000);
+  },
+  arrangeGrid: () => arrangeDialog(),
   import: () => $('fileInput').click(),
   paste: pasteDialog,
   link: async () => { try { await io.saveNow(); await io.linkFile(); setTimeout(zoomFit, 30); } catch (e) { if (e.name !== 'AbortError') toast(e.message); } },
@@ -443,7 +501,8 @@ const TB = [
     ['cmd', 'alignT', 'alignT', 'Alinear arriba'], ['cmd', 'alignCy', 'alignCy', 'Centrar en vertical'], ['cmd', 'alignB', 'alignB', 'Alinear abajo'],
     ['cmd', 'distH', 'distH', 'Distribuir en horizontal'], ['cmd', 'distV', 'distV', 'Distribuir en vertical'],
     ['cmd', 'sameSize', 'sameSize', 'Igualar tamaño'], ['cmd', 'fitText', 'fitText', 'Ajustar la caja al texto'],
-    ['cmd', 'snap', 'snap', 'Ajustar a la rejilla'],
+    ['cmd', 'arrangeGrid', 'arrangeGrid', 'Colocar en fila, columna o rejilla'],
+    ['cmd', 'snap', 'snap', 'Ajustar a la rejilla'], ['cmd', 'layout', 'layout', 'Mostrar rejilla de diseño y guías'],
   ]],
 ];
 $('toolbar').innerHTML = TB.map(([g, items]) => `<div class="tb-group" data-group="${g}"><span class="tb-label">${g}</span>${items.map(([t, v, ic, tip]) =>
@@ -453,6 +512,7 @@ $('btnNewFig').innerHTML = icon('newFile', 17);
 function syncToggles() {
   document.querySelector('[data-cmd="multi"]')?.classList.toggle('on', !!S.multi);
   document.querySelector('[data-cmd="snap"]')?.classList.toggle('on', !!S.snap);
+  document.querySelector('[data-cmd="layout"]')?.classList.toggle('on', !!S.showLayout);
   document.body.classList.toggle('multi', !!S.multi);
 }
 syncToggles();

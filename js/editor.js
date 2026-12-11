@@ -4,6 +4,7 @@ import { renderSVG, bboxOf, rotOf } from './render.js';
 import { index, uid, autoSize, snap, KINDS } from './model.js';
 import { resolveTheme } from './theme.js';
 import { storeImage } from './assets.js';
+import { snapLines } from './layout.js';
 
 const canvas = document.getElementById('canvas');
 const wrapEl = document.getElementById('canvasWrap');
@@ -14,7 +15,7 @@ let raf = 0;
 export function draw() {
   cancelAnimationFrame(raf);
   raf = requestAnimationFrame(() => {
-    canvas.innerHTML = renderSVG(S.doc, { editor: true, selection: S.sel, ...overlay });
+    canvas.innerHTML = renderSVG(S.doc, { editor: true, selection: S.sel, layout: S.showLayout, ...overlay });
     const svg = canvas.firstElementChild;
     const cv = S.doc.meta.canvas;
     svg.setAttribute('width', cv.w * S.zoom);
@@ -56,6 +57,7 @@ function startMove(ev, p) {
   for (const k of ['nodes', 'groups']) for (const e of S.doc[k]) if (!ids.has(e.id) && e.variant !== 'point') {
     xs.push(e.x, e.x + e.w / 2, e.x + e.w); ys.push(e.y, e.y + e.h / 2, e.y + e.h);
   }
+  if (S.showLayout) { const l = snapLines(S.doc.meta); xs.push(...l.xs); ys.push(...l.ys); }
   gesture = { type: 'move', start: p, orig, edges, primary, pb, xs, ys, moved: false };
 }
 
@@ -111,6 +113,15 @@ function applyResize(p) {
   if (handle.includes('s')) h = snap(o.y + o.h + dy, gs) - y;
   if (handle.includes('w')) { x = snap(o.x + dx, gs); w = o.x + o.w - x; }
   if (handle.includes('n')) { y = snap(o.y + dy, gs); h = o.y + o.h - y; }
+  if (S.showLayout && !ang) {                                   // edges stick to the layout grid and guides
+    const l = snapLines(S.doc.meta), tol = 5 / S.zoom;
+    const near = (v, arr) => arr.reduce((best, a) => (Math.abs(a - v) < tol && (best == null || Math.abs(a - v) < Math.abs(best - v)) ? a : best), null);
+    let t;
+    if (handle.includes('e') && (t = near(x + w, l.xs)) != null) w = t - x;
+    if (handle.includes('w') && (t = near(x, l.xs)) != null) { w += x - t; x = t; }
+    if (handle.includes('s') && (t = near(y + h, l.ys)) != null) h = t - y;
+    if (handle.includes('n') && (t = near(y, l.ys)) != null) { h += y - t; y = t; }
+  }
   if (w < min) { if (handle.includes('w')) x = o.x + o.w - min; w = min; }
   if (h < min) { if (handle.includes('n')) y = o.y + o.h - min; h = min; }
   Object.assign(el, { x, y, w, h });
@@ -165,6 +176,12 @@ canvas.addEventListener('pointerdown', ev => {
   const handle = ev.target.closest('[data-handle]');
   if (handle) {
     const h = handle.dataset.handle;
+    if (h.startsWith('guide:')) {
+      snapshot();
+      gesture = { type: 'guide', i: Number(h.slice(6)) };
+      ev.preventDefault();
+      return;
+    }
     if (h === 'rot') {
       const it = index(S.doc).get([...S.sel][0]);
       const b = bboxOf(it.el, it.kind);
@@ -212,6 +229,10 @@ window.addEventListener('pointermove', ev => {
   if (gesture.type === 'move') applyMove(p, ev);
   else if (gesture.type === 'resize') applyResize(p);
   else if (gesture.type === 'scale') applyScale(p, ev);
+  else if (gesture.type === 'guide') {
+    const gd = S.doc.meta.guides?.[gesture.i];
+    if (gd) { if (gd.x != null) gd.x = snap(p.x, grid()); else gd.y = snap(p.y, grid()); emit('render'); }
+  }
   else if (gesture.type === 'rotate') {
     const { el, c } = gesture;
     let a = Math.atan2(p.y - c.y, p.x - c.x) * 180 / Math.PI + 90;          // handle sits above the centre
@@ -245,12 +266,18 @@ window.addEventListener('pointerup', () => {
   emit('render');
   emit('select');
   if (g.type === 'marquee') return;
+  if (g.type === 'guide') {
+    const gs = S.doc.meta.guides || [], gd = gs[g.i], cv = S.doc.meta.canvas;
+    if (gd && (gd.x != null ? gd.x <= 0 || gd.x >= cv.w : gd.y <= 0 || gd.y >= cv.h)) { gs.splice(g.i, 1); toast('Guía quitada'); }
+  }
   if (g.type === 'move' && !g.moved) { if (g.toggleOff) toggle(g.toggleOff); return; }
   emit('change');
 });
 
 // ---------- inline text editing ----------
 canvas.addEventListener('dblclick', ev => {
+  const gh = ev.target.closest?.('[data-handle^="guide:"]');
+  if (gh) { change(() => { S.doc.meta.guides.splice(Number(gh.dataset.handle.slice(6)), 1); }); return; }
   const hit = ev.target.closest && ev.target.closest('[data-id]');
   const id = hit ? hit.dataset.id : (S.sel.size === 1 ? [...S.sel][0] : null);
   if (!id) return;

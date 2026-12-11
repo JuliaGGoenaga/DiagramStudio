@@ -29,7 +29,12 @@ const D = {
   'Arrastra en vacío o dentro de un grupo: selección por área · grupos: clic en su borde o etiqueta · Shift o botón de selección múltiple: añadir a la selección · Doble clic: editar texto · ⌫ borrar · ⌘D duplicar · flechas: mover':
     'Drag on empty space or inside a group: area selection · groups: click their border or label · Shift or multiple-selection button: add to selection · Double click: edit text · ⌫ delete · ⌘D duplicate · arrows: move',
   // left panel
-  'Figuras': 'Figures', 'Nueva carpeta': 'New folder', 'Nueva figura': 'New figure', 'Renombrar': 'Rename', 'Duplicar figura': 'Duplicate figure', 'con codos (ortogonal)': 'with elbows (orthogonal)', 'curva suave': 'smooth curve', 'recta directa': 'straight line',
+  'Figuras': 'Figures', 'Nueva carpeta': 'New folder', 'Nueva figura': 'New figure', 'Renombrar': 'Rename', 'Duplicar figura': 'Duplicate figure', 'Colocar en fila, columna o rejilla': 'Arrange in a row, column or grid', 'Mostrar rejilla de diseño y guías': 'Show design grid and guides',
+  'Rejilla de diseño y guías': 'Design grid and guides', 'Solo se ven al editar (no salen al exportar). Las cajas se pegan a sus líneas al moverlas o cambiar su tamaño.': 'Only visible while editing (not exported). Boxes stick to their lines when you move or resize them.',
+  'plantilla': 'template', 'columnas': 'columns', 'filas': 'rows', 'margen': 'margin', 'separación': 'gap', '+ Guía vertical': '+ Vertical guide', '+ Guía horizontal': '+ Horizontal guide', 'Quitar guías': 'Remove guides',
+  'Arrastra una guía para moverla; doble clic o sacarla del lienzo la quita.': 'Drag a guide to move it; double-click it or drag it off the canvas to remove it.', 'Guía quitada': 'Guide removed', 'Personalizada': 'Custom', 'Ninguna': 'None',
+  '2 columnas': '2 columns', '3 columnas': '3 columns', '4 columnas': '4 columns', '6 columnas': '6 columns', '12 columnas': '12 columns', '2 filas': '2 rows', '3 filas': '3 rows',
+  'Rejilla 2 × 2': 'Grid 2 × 2', 'Rejilla 3 × 2': 'Grid 3 × 2', 'Rejilla 3 × 3': 'Grid 3 × 3', 'Rejilla 4 × 3': 'Grid 4 × 3', 'con codos (ortogonal)': 'with elbows (orthogonal)', 'curva suave': 'smooth curve', 'recta directa': 'straight line',
   'Quitar figura': 'Remove figure', 'Borrar carpeta vacía': 'Delete empty folder',
   'Arrastra una figura a una carpeta para moverla. Doble clic en el nombre para renombrar.': 'Drag a figure onto a folder to move it. Double-click a name to rename it.',
   'Aún no hay figuras: usa “Nueva figura”.': 'No figures yet: use “New figure”.',

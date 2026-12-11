@@ -5,6 +5,8 @@ import { resolveTheme, VARIANTS, FONT_CHOICES, DEFAULT_THEME, deepMerge, setUser
 import { bboxOf } from './render.js';
 import { cropDialog, trimMargins, restoreOriginal } from './crop.js';
 import { storeImage } from './assets.js';
+import { LAYOUTS, presetOf } from './layout.js';
+import { viewCenter } from './editor.js';
 
 const props = document.getElementById('tab-props');
 const themeTab = document.getElementById('tab-theme');
@@ -303,6 +305,33 @@ function docPanel() {
       field('lienzo alto', 'number', () => m.canvas.h, v => { if (v) m.canvas.h = v; })),
     field('rejilla', 'number', () => m.canvas.grid, v => { m.canvas.grid = v || 1; }),
     h('p', { class: 'note small' }, `${S.doc.nodes.length} cajas · ${S.doc.groups.length} grupos · ${S.doc.edges.length} flechas · ${S.doc.labels.length} textos`),
+    ...layoutPanel(m),
+  ];
+}
+
+// design grid (columns / rows inside margins) and the user's guides: only visible in the editor
+function layoutPanel(m) {
+  const L = () => (m.layout ||= {});
+  const tidy = () => { if (m.layout && !m.layout.cols && !m.layout.rows) delete m.layout; };
+  const addGuide = axis => change(() => { const c = viewCenter(); (m.guides ||= []).push(axis === 'x' ? { x: Math.round(c.x / 8) * 8 } : { y: Math.round(c.y / 8) * 8 }); S.showLayout = true; });
+  return [
+    h('h4', {}, 'Rejilla de diseño y guías'),
+    h('p', { class: 'note small' }, 'Solo se ven al editar (no salen al exportar). Las cajas se pegan a sus líneas al moverlas o cambiar su tamaño.'),
+    field('plantilla', 'select', () => presetOf(m.layout), v => {
+      const hit = LAYOUTS.find(([k]) => k === v);
+      if (!hit || !hit[2]) delete m.layout; else m.layout = { margin: m.layout?.margin ?? 32, gutter: m.layout?.gutter ?? 24, ...hit[2] };
+      S.showLayout = true;
+    }, { options: [...LAYOUTS.map(([k, t]) => [k, t]), ...(presetOf(m.layout) === 'custom' ? [['custom', 'Personalizada']] : [])] }),
+    h('div', { class: 'grid4' },
+      field('columnas', 'number', () => m.layout?.cols, v => { L().cols = Math.max(0, Math.round(v || 0)); tidy(); }),
+      field('filas', 'number', () => m.layout?.rows, v => { L().rows = Math.max(0, Math.round(v || 0)); tidy(); }),
+      field('margen', 'number', () => m.layout?.margin ?? 32, v => { L().margin = v ?? 0; tidy(); }),
+      field('separación', 'number', () => m.layout?.gutter ?? 24, v => { L().gutter = v ?? 0; tidy(); })),
+    h('div', { class: 'row keep-out' },
+      h('button', { onclick: () => addGuide('x') }, '+ Guía vertical'),
+      h('button', { onclick: () => addGuide('y') }, '+ Guía horizontal'),
+      ...(m.guides?.length ? [h('button', { onclick: () => change(() => { delete m.guides; }) }, 'Quitar guías')] : [])),
+    h('p', { class: 'note small' }, 'Arrastra una guía para moverla; doble clic o sacarla del lienzo la quita.'),
   ];
 }
 
