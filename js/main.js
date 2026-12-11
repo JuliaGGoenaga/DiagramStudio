@@ -200,6 +200,22 @@ async function promptName(title, value, hint = '') {
 }
 const safe = v => v.normalize('NFC').replace(/[\\/:*?"<>|#%]+/g, '-').trim();
 
+// a copy of a figure, next to it in the same folder, opened right away
+async function duplicateItem(name) {
+  try {
+    await io.saveNow();
+    let raw;
+    if (S.mode === 'local') { const r = await fetch('api/diagrams/' + encodeURIComponent(name), { cache: 'no-store' }); if (!r.ok) throw new Error('No se pudo leer ' + name); raw = await r.json(); }
+    else raw = structuredClone(JSON.parse(localStorage.getItem('ds.docs') || '{}')[name]?.doc);
+    if (!raw) throw new Error('No se pudo leer ' + name);
+    raw.meta = { ...(raw.meta || {}), title: (raw.meta?.title || baseName(name).replace(/\.json$/, '')) + L(' (copia)', ' (copy)') };
+    const folder = name.includes('/') ? name.replace(/\/[^/]*$/, '') : '';
+    await io.createNew(raw, baseName(name).replace(/\.json$/, '') + L('_copia', '_copy'), folder);
+    setTimeout(zoomFit, 30);
+    toast(L('Figura duplicada', 'Figure duplicated'));
+  } catch (e) { toast(e.message, 4000); }
+}
+
 async function renameItem(name) {
   const isFile = name.endsWith('.json');
   const cur = isFile ? baseName(name).replace(/\.json$/, '') : baseName(name);
@@ -261,10 +277,11 @@ async function renderList() {
     const open = openFolders.has(name);
     d.innerHTML = (isFile ? `<span class="tw"></span>${icon('file', 15)}` : `<span class="tw${open ? ' open' : ''}">${icon('chevron', 12)}</span>${icon(open ? 'folderOpen' : 'folder', 15)}`)
       + `<span class="nm">${label.replace(/</g, '&lt;')}</span>`
-      + `<span class="acts">${isFile ? '' : `<button class="ib sm" data-act="export" title="Exportar la carpeta entera">${icon('download', 14)}</button>`}<button class="ib sm" data-act="rename" title="Renombrar">${icon('rename', 14)}</button><button class="ib sm" data-act="delete" title="${isFile ? 'Quitar figura' : 'Borrar carpeta vacía'}">${icon('delete', 14)}</button></span>`;
+      + `<span class="acts">${isFile ? '' : `<button class="ib sm" data-act="export" title="Exportar la carpeta entera">${icon('download', 14)}</button>`}${isFile ? `<button class="ib sm" data-act="dup" title="Duplicar figura">${icon('duplicate', 14)}</button>` : ''}<button class="ib sm" data-act="rename" title="Renombrar">${icon('rename', 14)}</button><button class="ib sm" data-act="delete" title="${isFile ? 'Quitar figura' : 'Borrar carpeta vacía'}">${icon('delete', 14)}</button></span>`;
     d.addEventListener('dragstart', ev => { ev.dataTransfer.setData(DRAG_T, name); ev.dataTransfer.effectAllowed = 'move'; });
     d.addEventListener('click', async ev => {
       const act = ev.target.closest('[data-act]')?.dataset.act;
+      if (act === 'dup') return duplicateItem(name);
       if (act === 'rename') return renameItem(name);
       if (act === 'export') { await io.saveNow(); return exportDialog(name); }
       if (act === 'delete') return deleteItem(name);

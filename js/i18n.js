@@ -29,7 +29,7 @@ const D = {
   'Arrastra en vacío o dentro de un grupo: selección por área · grupos: clic en su borde o etiqueta · Shift o botón de selección múltiple: añadir a la selección · Doble clic: editar texto · ⌫ borrar · ⌘D duplicar · flechas: mover':
     'Drag on empty space or inside a group: area selection · groups: click their border or label · Shift or multiple-selection button: add to selection · Double click: edit text · ⌫ delete · ⌘D duplicate · arrows: move',
   // left panel
-  'Figuras': 'Figures', 'Nueva carpeta': 'New folder', 'Nueva figura': 'New figure', 'Renombrar': 'Rename',
+  'Figuras': 'Figures', 'Nueva carpeta': 'New folder', 'Nueva figura': 'New figure', 'Renombrar': 'Rename', 'Duplicar figura': 'Duplicate figure',
   'Quitar figura': 'Remove figure', 'Borrar carpeta vacía': 'Delete empty folder',
   'Arrastra una figura a una carpeta para moverla. Doble clic en el nombre para renombrar.': 'Drag a figure onto a folder to move it. Double-click a name to rename it.',
   'Aún no hay figuras: usa “Nueva figura”.': 'No figures yet: use “New figure”.',
