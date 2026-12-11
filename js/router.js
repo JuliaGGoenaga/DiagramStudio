@@ -145,3 +145,29 @@ export function midSegment(pts, axis) {
   }
   return null;
 }
+
+// ---------- smooth arrows (edge.shape === 'curved') ----------
+// Cubic Bézier segments from port to port: they leave and enter each box square to its side,
+// and pass through the edge's manual points (if any) with a smooth Catmull-Rom tangent.
+export function curveSegments(edge, r) {
+  const P = [r.pts[0], ...(Array.isArray(edge.points) ? edge.points.map(q => [Number(q[0]), Number(q[1])]) : []), r.pts[r.pts.length - 1]];
+  const [d1x, d1y] = DIR[r.s1], [d2x, d2y] = DIR[r.s2];
+  const segs = [];
+  for (let i = 0; i < P.length - 1; i++) {
+    const a = P[i], b = P[i + 1];
+    const k = Math.min(160, Math.max(24, Math.hypot(b[0] - a[0], b[1] - a[1]) * 0.45));
+    const c1 = i === 0 ? [a[0] + d1x * k, a[1] + d1y * k] : [a[0] + (b[0] - P[i - 1][0]) / 6, a[1] + (b[1] - P[i - 1][1]) / 6];
+    const c2 = i === P.length - 2 ? [b[0] + d2x * k, b[1] + d2y * k] : [b[0] - (P[i + 2][0] - a[0]) / 6, b[1] - (P[i + 2][1] - a[1]) / 6];
+    segs.push({ a, c1, c2, b });
+  }
+  return segs;
+}
+/** Points along the curve (for labels, selection and bounds). */
+export function sampleCurve(segs, n = 16) {
+  const out = [segs[0].a];
+  for (const { a, c1, c2, b } of segs) for (let j = 1; j <= n; j++) {
+    const t = j / n, u = 1 - t;
+    out.push([u * u * u * a[0] + 3 * u * u * t * c1[0] + 3 * u * t * t * c2[0] + t * t * t * b[0], u * u * u * a[1] + 3 * u * u * t * c1[1] + 3 * u * t * t * c2[1] + t * t * t * b[1]]);
+  }
+  return out;
+}

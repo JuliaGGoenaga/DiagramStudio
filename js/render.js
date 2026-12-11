@@ -3,7 +3,7 @@ import { resolveTheme, styleOf, color } from './theme.js';
 import { wrap, measure, esc } from './text.js';
 import { srcFor } from './assets.js';
 import { nodeFont, index, contentBox } from './model.js';
-import { box, route, along, midSegment } from './router.js';
+import { box, route, along, midSegment, curveSegments, sampleCurve } from './router.js';
 
 const r1 = v => Math.round(v * 100) / 100;
 
@@ -158,7 +158,9 @@ export function edgeGeometry(theme, doc, e, idx) {
   const A = idx.get(e.from), B = idx.get(e.to);
   if (!A || !B) return null;
   const r = route(e, box(A.el), box(B.el));
-  e._path = r.pts; e._midAxis = r.midAxis;
+  e._path = r.pts; e._midAxis = r.midAxis; e._curve = null;
+  if (e.shape === 'straight') { e._path = [r.pts[0], r.pts[r.pts.length - 1]]; e._midAxis = null; }
+  else if (e.shape === 'curved') { e._curve = curveSegments(e, r); e._path = sampleCurve(e._curve); e._midAxis = null; }
   return r;
 }
 
@@ -168,7 +170,9 @@ function renderEdge(theme, e, markers) {
   const w = st.width ?? theme.edgeWidth;
   const pts = e._path;
   if (!pts || pts.length < 2) return '';
-  const d = 'M' + pts.map(p => `${r1(p[0])} ${r1(p[1])}`).join(' L');
+  const P = q => `${r1(q[0])} ${r1(q[1])}`;
+  const d = e._curve ? `M${P(e._curve[0].a)}` + e._curve.map(g => ` C${P(g.c1)} ${P(g.c2)} ${P(g.b)}`).join('')
+    : 'M' + pts.map(P).join(' L');
   const arrowEnd = e.arrow === 'end' || e.arrow === 'both', arrowStart = e.arrow === 'start' || e.arrow === 'both';
   if (arrowEnd) markers.add(c + '|e'); if (arrowStart) markers.add(c + '|s');
   let s = `<path d="${d}" fill="none" stroke="${c}" stroke-width="${w}" stroke-linejoin="round"${st.dash && st.dash !== 'none' ? ` stroke-dasharray="${st.dash}"` : ''}${arrowEnd ? ` marker-end="url(#${markerId(c)})"` : ''}${arrowStart ? ` marker-start="url(#${markerId(c, true)})"` : ''}/>`;
@@ -183,7 +187,7 @@ function renderEdge(theme, e, markers) {
     if (e.labelOnLine) {
       y = p.y - lh / 2;
       s += `<rect x="${r1(x - lw / 2 - 8)}" y="${r1(y - 2)}" width="${r1(lw + 16)}" height="${r1(lh + 4)}" fill="${color(theme, 'paper')}"/>`;
-    } else if (p.horizontal) y = p.y - lh - 4;
+    } else if (p.horizontal || e._curve) y = p.y - lh - 4;
     else { x = p.x + 8; y = p.y - lh / 2; anchor = 'start'; }
     s += textBlock(lines, f, x, y, anchor, lc, theme.lineHeight);
   }

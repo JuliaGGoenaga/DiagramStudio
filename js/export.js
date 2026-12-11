@@ -168,7 +168,15 @@ export async function pptxBlob(o = {}) {
     const ln = { color: hex(c), width: PT(st.width ?? theme.edgeWidth), dashType: dashType(st.dash) };
     if (e.arrow === 'end' || e.arrow === 'both') ln.endArrowType = 'triangle';
     if (e.arrow === 'start' || e.arrow === 'both') ln.beginArrowType = 'triangle';
-    if (pts.length === 2) {
+    if (e._curve) {
+      // smooth arrow: native cubic Bézier path, still editable in PowerPoint
+      const all = e._curve.flatMap(g => [g.a, g.c1, g.c2, g.b]);
+      const cx0 = Math.min(...all.map(q => q[0])), cy0 = Math.min(...all.map(q => q[1]));
+      const cw = Math.max(IN(Math.max(...all.map(q => q[0])) - cx0), 0.001), ch = Math.max(IN(Math.max(...all.map(q => q[1])) - cy0), 0.001);
+      const R = q => ({ x: IN(q[0] - cx0), y: IN(q[1] - cy0) });
+      const points = [{ ...R(e._curve[0].a), moveTo: true }, ...e._curve.map(g => { const c1 = R(g.c1), c2 = R(g.c2); return { ...R(g.b), curve: { type: 'cubic', x1: c1.x, y1: c1.y, x2: c2.x, y2: c2.y } }; })];
+      slide.addShape('custGeom', { x: X(cx0), y: Y(cy0), w: cw, h: ch, line: ln, points });
+    } else if (pts.length === 2) {
       // straight connector: a native line shape (direction via flips) renders the same in every viewer
       const [a, z] = pts;
       slide.addShape('line', { x: X(Math.min(a[0], z[0])), y: Y(Math.min(a[1], z[1])), w: IN(Math.abs(z[0] - a[0])), h: IN(Math.abs(z[1] - a[1])), flipH: z[0] < a[0], flipV: z[1] < a[1], line: ln });

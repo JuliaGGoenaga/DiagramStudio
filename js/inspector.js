@@ -261,6 +261,7 @@ function edgePanel(els, theme) {
     h('div', { class: 'grid2' },
       field('desfase salida', 'number', () => e.fromOffset, v => all('fromOffset', v || null)),
       field('desfase llegada', 'number', () => e.toOffset, v => all('toOffset', v || null))),
+    field('forma', 'select', () => e.shape || '', v => all('shape', v), { options: [['', 'con codos (ortogonal)'], ['curved', 'curva suave'], ['straight', 'recta directa']] }),
     h('div', { class: 'grid2' },
       field('codo (mid)', 'number', () => e.mid, v => all('mid', v)),
       h('label', { class: 'field' }, h('span', {}, ' '), h('button', { onclick: () => change(() => { for (const x of els) { delete x.mid; delete x.points; } }) }, 'Codo automático'))),
