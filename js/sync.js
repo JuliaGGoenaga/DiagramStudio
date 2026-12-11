@@ -280,8 +280,8 @@ async function doSync({ uploadHere } = {}) {
       if (r.ok) { const data = (await r.text()).trim(); await writeAsset(p, data); fetched++; if (assets[p].guessed) assets[p] = { file: assets[p].file, hash: await sha(data), size: data.length }; }
       else if (assets[p].guessed) delete assets[p];
     }
-    // Image files are never deleted from the Gist: a figure that looks empty or missing on one device
-    // must not take its pictures away from the others (they are small and kept by content hash).
+    // Sync never deletes image files from the Gist: a figure that looks empty or missing on one device
+    // must not take its pictures away from the others. Unused ones go only through deleteImages() below.
 
     // this device
     for (const d of folders) if (!here.folders.includes(d)) await makeDir(d);
@@ -338,6 +338,66 @@ async function doSync({ uploadHere } = {}) {
     return false;
   }
 }
+// ---------- unused images (opt-in clean-up, never automatic) ----------
+// Only images that no figure anywhere uses are offered: the figures Gist must be read whole
+// (fewer than 300 files, every figure readable) together with this device's figures, or nothing is offered.
+// Copies on this device are kept, so an old version restored here uploads its image again.
+const IMG_FILE = /^img-[0-9a-f]{8,40}\.txt$/;
+async function scanImages() {
+  if (!configured()) throw new Error(L('No hay Gist conectado.', 'No Gist connected.'));
+  if (!(await syncNow())) throw new Error(status.msg || L('Sincroniza primero sin errores.', 'Sync first without errors.'));
+  const gist = await gh('GET', `${API}/${cfg().id}`);
+  if (gist.truncated || Object.keys(gist.files).length >= 300) throw new Error(L('El Gist tiene 300 archivos o más: GitHub no los lista todos y no se puede saber qué imágenes se usan. Borra o junta figuras antiguas primero.', 'The Gist has 300 files or more: GitHub does not list them all, so it is not possible to tell which images are used. Delete or merge old figures first.'));
+  const f = gist.files[INDEX];
+  if (!f) throw new Error(L('No se encuentra el índice del Gist.', 'The Gist index is missing.'));
+  const index = { ...emptyIndex(), ...JSON.parse(await fileText(f) || '{}') };
+  const imgGist = index.assetsGist;
+  if (!imgGist) return { imgGist: '', orphans: [], total: 0, index, gist };
+  const used = new Set();
+  const readDoc = async name => {
+    const gf = gist.files[name];
+    if (!gf) throw new Error(L(`No se puede leer la figura ${name} del Gist: no se borra nada.`, `Cannot read the figure ${name} from the Gist: nothing is deleted.`));
+    let doc;
+    try { doc = extractJson(await fileText(gf)); } catch { throw new Error(L(`La figura ${name} del Gist no es JSON válido: no se borra nada.`, `The figure ${name} in the Gist is not valid JSON: nothing is deleted.`)); }
+    for (const s of srcsOf(doc)) used.add(s);
+  };
+  const seen = new Set();
+  for (const v of Object.values(index.figures)) {
+    if (v.doc) { for (const s of srcsOf(v.doc)) used.add(s); continue; }
+    seen.add(v.file); await readDoc(v.file);
+  }
+  for (const name of Object.keys(gist.files)) if (name.endsWith('.json') && !RESERVED.has(name) && !seen.has(name)) await readDoc(name);
+  const here = await readHere();
+  for (const m of Object.values(here.figures)) for (const s of srcsOf(m.doc)) used.add(s);
+  for (const s of srcsOf(S.doc)) used.add(s);
+  // the Gist files those images are kept in: from the index, and by hash for pasted images
+  const keep = new Set();
+  for (const p of used) {
+    if (index.assets[p]?.file) keep.add(index.assets[p].file);
+    const h = p.match(/^assets\/img\/([0-9a-f]{20})\.\w+$/)?.[1];
+    if (h) keep.add(`img-${h}.txt`);
+  }
+  const img = await gh('GET', `${API}/${imgGist}`);
+  const orphans = Object.values(img.files).filter(x => IMG_FILE.test(x.filename) && !keep.has(x.filename))
+    .map(x => ({ file: x.filename, size: x.size || (x.content || '').length, data: x.truncated ? '' : (x.content || '').trim(), url: x.raw_url }));
+  return { imgGist, orphans, total: Object.keys(img.files).length, index, gist };
+}
+/** Images in the images Gist that no figure uses: [{ file, size, data, url }]. Throws when it cannot be sure. */
+export async function findUnusedImages() { const r = await scanImages(); return { orphans: r.orphans, total: r.total }; }
+/** Delete these image files from the images Gist, if they are still unused right now. Returns { count, bytes }. */
+export async function deleteImages(files) {
+  const r = await scanImages();
+  const still = new Map(r.orphans.map(o => [o.file, o]));
+  const del = [...new Set(files)].filter(x => still.has(x));
+  if (!del.length) return { count: 0, bytes: 0 };
+  await gh('PATCH', `${API}/${r.imgGist}`, { files: Object.fromEntries(del.map(x => [x, null])) });
+  const gone = new Set(del), assets = Object.fromEntries(Object.entries(r.index.assets).filter(([, a]) => !gone.has(a.file)));
+  if (Object.keys(assets).length !== Object.keys(r.index.assets).length)
+    await gh('PATCH', `${API}/${cfg().id}`, { files: { [INDEX]: { content: JSON.stringify({ ...r.index, assets, savedAt: Date.now() }, null, 1) } } });
+  status.images = Object.keys(assets).length;
+  return { count: del.length, bytes: del.reduce((s, x) => s + still.get(x).size, 0) };
+}
+
 async function canon(doc) { return (await sha(JSON.stringify(doc))).slice(0, 16); }
 const L = (es, en) => (document.documentElement.lang === 'es' ? es : en);
 

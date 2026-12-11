@@ -616,11 +616,12 @@ function syncDialog() {
       'El token se guarda solo en este navegador y solo se envía a GitHub. Los Gists secretos no salen en tu perfil ni en buscadores, pero cualquiera con el enlace puede verlos.',
       'The token is kept only in this browser and only sent to GitHub. Secret Gists are not listed on your profile or in search engines, but anyone with the link can see them.')}</p>
     <div class="actions">
-      ${sync.configured() ? `<button id="syOff">${L('Desconectar', 'Disconnect')}</button><button value="cancel">${L('Cerrar', 'Close')}</button><button class="primary" id="syNow">${L('Sincronizar ahora', 'Sync now')}</button>`
+      ${sync.configured() ? `<button id="syOff">${L('Desconectar', 'Disconnect')}</button><button id="syClean">${L('Limpiar imágenes sin usar', 'Clean up unused images')}</button><span class="spacer"></span><button value="cancel">${L('Cerrar', 'Close')}</button><button class="primary" id="syNow">${L('Sincronizar ahora', 'Sync now')}</button>`
         : `<button value="cancel">${L('Cancelar', 'Cancel')}</button><button class="primary" id="syGo">${L('Conectar', 'Connect')}</button>`}
     </div>`, f => {
     paintSync();
     f.querySelector('#syNow')?.addEventListener('click', ev => { ev.preventDefault(); sync.syncNow(); });
+    f.querySelector('#syClean')?.addEventListener('click', ev => { ev.preventDefault(); cleanImagesDialog(); });
     f.querySelector('#syOff')?.addEventListener('click', ev => {
       ev.preventDefault();
       if (!confirm(L('¿Desconectar este navegador del Gist? Tus figuras se quedan aquí y en el Gist; solo se deja de sincronizar.', 'Disconnect this browser from the Gist? Your figures stay here and in the Gist; syncing just stops.'))) return;
@@ -638,6 +639,53 @@ function syncDialog() {
         toast(L('Conectado al Gist · sincronizando…', 'Connected to the Gist · syncing…'), 3000);
         await sync.syncNow();
       } catch (e) { sync.disconnect(); st.textContent = '⚠ ' + e.message; st.className = 'sync-status err'; }
+    });
+  });
+}
+
+// Images kept in the images Gist that no figure uses any more: shown with thumbnails, deleted only when asked.
+async function cleanImagesDialog() {
+  const mb = b => b < 1048576 ? Math.max(1, Math.round(b / 1024)) + ' KB' : (b / 1048576).toFixed(1) + ' MB';
+  openDialog(`<h2>${L('Imágenes sin usar en el Gist', 'Unused images in the Gist')}</h2><p class="note" id="clMsg">${L('Buscando imágenes que ninguna figura usa…', 'Looking for images no figure uses…')}</p><div class="actions"><button value="cancel">${L('Cerrar', 'Close')}</button></div>`);
+  let res;
+  try { res = await sync.findUnusedImages(); }
+  catch (e) { const m = dlgForm.querySelector('#clMsg'); if (m) { m.textContent = '⚠ ' + e.message; m.className = 'err'; } return; }
+  if (!dlg.open) return;
+  const { orphans, total } = res;
+  if (!orphans.length) { dlgForm.querySelector('#clMsg').textContent = L(`Todas las imágenes del Gist (${total}) se usan en alguna figura. No hay nada que limpiar.`, `All the images in the Gist (${total}) are used by some figure. Nothing to clean up.`); return; }
+  const esc = t => String(t).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+  const safe = d => /^data:image\/[\w+.-]+;base64,[A-Za-z0-9+/=\s]+$/.test(d) ? d : '';
+  openDialog(`
+    <h2>${L('Imágenes sin usar en el Gist', 'Unused images in the Gist')}</h2>
+    <p class="note">${L(
+      `Ninguna figura (de este dispositivo ni del Gist) usa estas ${orphans.length} de ${total} imágenes. Las marcadas se borran del Gist de imágenes; las copias de este dispositivo se quedan, y GitHub guarda las versiones anteriores del Gist por si hiciera falta recuperarlas.`,
+      `No figure (on this device or in the Gist) uses these ${orphans.length} of ${total} images. The ticked ones are deleted from the images Gist; the copies on this device stay, and GitHub keeps earlier versions of the Gist in case they are needed.`)}</p>
+    <label class="check"><input type="checkbox" id="clAll" checked> ${L('Seleccionar todas', 'Select all')}</label>
+    <div class="cl-grid">${orphans.map((o, i) => `<label class="cl-item" title="${esc(o.file)}"><input type="checkbox" data-i="${i}" checked>${safe(o.data) ? `<img src="${safe(o.data)}" alt="" loading="lazy">` : `<span class="cl-none">${L('sin vista previa', 'no preview')}</span>`}<small>${mb(o.size)}</small></label>`).join('')}</div>
+    <div class="err" id="clErr"></div>
+    <div class="actions"><span id="clSum" class="note small"></span><span class="spacer"></span><button value="cancel">${L('Cancelar', 'Cancel')}</button><button class="primary" id="clGo"></button></div>`, f => {
+    const boxes = [...f.querySelectorAll('.cl-grid input')], all = f.querySelector('#clAll'), go = f.querySelector('#clGo');
+    const picked = () => boxes.filter(b => b.checked).map(b => orphans[b.dataset.i]);
+    const paint = () => {
+      const p = picked(), bytes = p.reduce((s, o) => s + o.size, 0);
+      f.querySelector('#clSum').textContent = L(`${p.length} marcada(s) · ${mb(bytes)}`, `${p.length} ticked · ${mb(bytes)}`);
+      go.textContent = L(`Borrar ${p.length}`, `Delete ${p.length}`); go.disabled = !p.length;
+      all.checked = p.length === boxes.length; all.indeterminate = p.length > 0 && p.length < boxes.length;
+    };
+    all.addEventListener('change', () => { boxes.forEach(b => { b.checked = all.checked; }); paint(); });
+    boxes.forEach(b => b.addEventListener('change', paint));
+    paint();
+    go.addEventListener('click', async ev => {
+      ev.preventDefault();
+      const p = picked();
+      if (!p.length || !confirm(L(`¿Borrar ${p.length} imagen(es) sin usar del Gist (${mb(p.reduce((s, o) => s + o.size, 0))})?`, `Delete ${p.length} unused image(s) from the Gist (${mb(p.reduce((s, o) => s + o.size, 0))})?`))) return;
+      go.disabled = true; go.textContent = L('Borrando…', 'Deleting…');
+      try {
+        const r = await sync.deleteImages(p.map(o => o.file));
+        dlg.close();
+        toast(r.count ? L(`${r.count} imagen(es) borrada(s) del Gist · ${mb(r.bytes)} liberados`, `${r.count} image(s) deleted from the Gist · ${mb(r.bytes)} freed`) : L('Nada borrado: ahora alguna figura las usa', 'Nothing deleted: some figure uses them now'), 4000);
+        paintSync();
+      } catch (e) { f.querySelector('#clErr').textContent = '⚠ ' + e.message; paint(); }
     });
   });
 }
